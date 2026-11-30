@@ -1,4 +1,5 @@
 using infrastructure;
+using Scalar.AspNetCore;
 
 // Carga el .env (buscando hacia arriba desde el directorio actual) como variables de entorno.
 // NoClobber: las variables de entorno reales tienen prioridad sobre el .env.
@@ -8,7 +9,15 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Info.Title = "Agora API";
+        document.Info.Version = "v1";
+        return Task.CompletedTask;
+    });
+});
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
@@ -17,6 +26,12 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    // Documentación interactiva en /scalar (lee el documento de /openapi/v1.json).
+    app.MapScalarApiReference(options =>
+    {
+        options.Title = "Agora API";
+    });
 }
 
 app.UseHttpsRedirection();

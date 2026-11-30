@@ -4,13 +4,13 @@
 
 - **ID:** CAT-001
 - **Modo:** normal (incluye migración y cambio de modelo en `AgoraDbContext`: área siempre en modo normal)
-- **Estado del contexto:** `AWAITING_PLAN_APPROVAL`
+- **Estado del contexto:** `PLAN_APPROVED`
 - **Spec / brief:** sin spec — descripción del usuario ("crear un CRUD de categorías") + respuestas del usuario del 2026-11-30
 - **Área:** `src/domain`, `src/application`, `src/infrastructure` (incl. `Persistence/Migrations`), `src/api`, `tests/UnitTests`
 - **Rama de trabajo:** `development`
 - **Creado:** 2026-11-30
 - **Última actualización:** 2026-11-30
-- **Plan aprobado por el usuario:** no
+- **Plan aprobado por el usuario:** sí (2026-11-30, bitácora fila 5)
 - **Tarea activa:** ninguna
 - **Autorización de ejecución vigente:** ninguna
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
@@ -88,13 +88,13 @@ Exponer en la API una administración de categorías: crear, listar, obtener por
 
 | ID | Decisión | Opciones | Recomendación | Decisión final | Bloquea | Estado | Fecha | Quién |
 |---|---|---|---|---|---|---|---|---|
-| D-01 | Longitud máxima de `Name` y `Description` | a) Name 100 / Description 500 · b) otras | a) suficiente para nombres de categoría y descripción corta | — | T-01 | `PENDING` | — | — |
-| D-02 | Fechas de auditoría | a) `CreatedAt` + `UpdatedAt` (UTC, `UpdatedAt` nulo hasta la primera edición) · b) ninguna | a) útil en administración y barato de añadir ahora (luego exige otra migración) | — | T-01 | `PENDING` | — | — |
-| D-03 | Almacenamiento del `Guid` en MySQL | a) `char(36)` (por defecto en Pomelo) · b) `binary(16)` | a) legible en consultas y sin configuración extra | — | T-02 | `PENDING` | — | — |
-| D-04 | Listado | a) lista completa sin paginar, filtro opcional `?isActive=` · b) paginado `page`/`pageSize` | a) las categorías suelen ser pocas | — | T-03, T-05 | `PENDING` | — | — |
-| D-05 | Validación | a) invariantes en el dominio + DataAnnotations en los DTOs de request, sin librerías nuevas · b) FluentValidation | a) sin dependencias nuevas | — | T-03, T-05 | `PENDING` | — | — |
-| D-06 | Ruta y formato de errores | a) `/api/categories`, errores como ProblemDetails (RFC 9457), 409 por nombre duplicado · b) otra | a) estándar de ASP.NET Core | — | T-05 | `PENDING` | — | — |
-| D-07 | Tests de integración | a) fuera de alcance: tests unitarios + prueba manual · b) `WebApplicationFactory` + Testcontainers MySQL · c) `WebApplicationFactory` + EF InMemory | a) b) añade Docker a los tests y paquetes; c) no valida el índice único | — | — | `PENDING` | — | — |
+| D-01 | Longitud máxima de `Name` y `Description` | a) Name 100 / Description 500 · b) otras | a) suficiente para nombres de categoría y descripción corta a) `Name` = 100, `Description` = 500 | T-01 | `APPROVED` | 2026-11-30 | Usuario |
+| D-02 | Fechas de auditoría | a) `CreatedAt` + `UpdatedAt` (UTC, `UpdatedAt` nulo hasta la primera edición) · b) ninguna | a) útil en administración y barato de añadir ahora (luego exige otra migración) | a) | T-01 | `APPROVED` | 2026-11-30 | Usuario |
+| D-03 | Almacenamiento del `Guid` en MySQL | a) `char(36)` (por defecto en Pomelo) · b) `binary(16)` | a) legible en consultas y sin configuración extra | a) `char(36)` | T-02 | `APPROVED` | 2026-11-30 | Usuario |
+| D-04 | Listado | a) lista completa sin paginar, filtro opcional `?isActive=` · b) paginado `page`/`pageSize` | a) las categorías suelen ser pocas | a) sin paginar, con filtro opcional `?isActive=` | T-03, T-05 | `APPROVED` | 2026-11-30 | Usuario |
+| D-05 | Validación | a) invariantes en el dominio + DataAnnotations en los DTOs de request, sin librerías nuevas · b) FluentValidation | a) sin dependencias nuevas | b) FluentValidation: validadores en `application`, invocados por `CategoryService`; las invariantes del dominio (T-01) se mantienen como segunda barrera | T-03, T-05 | `APPROVED` | 2026-11-30 | Usuario |
+| D-06 | Ruta y formato de errores | a) `/api/categories`, errores como ProblemDetails (RFC 9457), 409 por nombre duplicado · b) otra | a) estándar de ASP.NET Core | a) | T-05 | `APPROVED` | 2026-11-30 | Usuario |
+| D-07 | Tests de integración | a) fuera de alcance: tests unitarios + prueba manual · b) `WebApplicationFactory` + Testcontainers MySQL · c) `WebApplicationFactory` + EF InMemory | a) b) añade Docker a los tests y paquetes; c) no valida el índice único | a) fuera de alcance | — | `APPROVED` | 2026-11-30 | Usuario |
 
 Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 
@@ -141,15 +141,16 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 ### T-03 — Casos de uso en `application`
 - **Estado:** `PENDING`
 - **Objetivo:** lógica de crear, listar, obtener, actualizar y eliminar, independiente de EF.
-- **Alcance:** `ICategoryRepository` (contrato de persistencia), `ICategoryService` + `CategoryService`, DTOs (`CreateCategoryRequest`, `UpdateCategoryRequest`, `CategoryResponse`), resultado con errores tipados (no encontrada, nombre duplicado, validación); comprobación de nombre duplicado antes de guardar; registro `AddApplication()`. Eliminar `src/application/Class1.cs`. Tests unitarios del servicio con un repositorio falso en memoria (sin librerías de mocks).
-- **Archivos previstos:** `src/application/Categories/*.cs` (nuevos), `src/application/DependencyInjection.cs` (nuevo), `src/application/application.csproj` (si hace falta `Microsoft.Extensions.DependencyInjection.Abstractions`), `src/application/Class1.cs` (eliminar), `tests/UnitTests/UnitTests.csproj`, `tests/UnitTests/Application/CategoryServiceTests.cs` (nuevo).
+- **Alcance:** `ICategoryRepository` (contrato de persistencia), `ICategoryService` + `CategoryService`, DTOs (`CreateCategoryRequest`, `UpdateCategoryRequest`, `CategoryResponse` con mapeo manual `FromEntity`, sin AutoMapper), resultado con errores tipados (no encontrada, nombre duplicado, validación con el detalle por campo); validadores FluentValidation `CreateCategoryRequestValidator` y `UpdateCategoryRequestValidator` (D-05) que `CategoryService` ejecuta antes de tocar el repositorio; comprobación de nombre duplicado antes de guardar; registro `AddApplication()` (servicio + `AddValidatorsFromAssembly`). Sin `FluentValidation.AspNetCore` (validación automática en MVC, en desuso). Eliminar `src/application/Class1.cs`. Tests unitarios del servicio con un repositorio falso en memoria (sin librerías de mocks) y de los validadores.
+- **Archivos previstos:** `src/application/Categories/*.cs` (nuevos), `src/application/DependencyInjection.cs` (nuevo), `src/application/application.csproj` (paquetes `FluentValidation` y `FluentValidation.DependencyInjectionExtensions`, versión estable vigente al instalar, se registra en el resultado), `src/application/Class1.cs` (eliminar), `tests/UnitTests/UnitTests.csproj`, `tests/UnitTests/Application/CategoryServiceTests.cs` y `CategoryValidatorsTests.cs` (nuevos).
 - **Dependencias:** T-01
 - **Decisiones requeridas:** D-04, D-05
 - **Criterios de aceptación:**
   - [ ] Crear con un nombre ya existente devuelve error de duplicado (sin distinguir mayúsculas).
   - [ ] Obtener/actualizar/eliminar un id inexistente devuelve "no encontrada".
   - [ ] Actualizar con el mismo nombre de la propia categoría no cuenta como duplicado.
-  - [ ] Listar respeta D-04.
+  - [ ] Listar devuelve todas las categorías o solo las activas/inactivas si se pasa `isActive` (D-04).
+  - [ ] Un request inválido (nombre vacío, longitudes de D-01) devuelve error de validación con los campos afectados y no llama al repositorio.
 - **Verificaciones requeridas:**
   - [ ] `dotnet build Agora.slnx`
   - [ ] `dotnet format Agora.slnx --verify-no-changes`
@@ -178,7 +179,7 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 ### T-05 — `CategoriesController` y registro en la API
 - **Estado:** `PENDING`
 - **Objetivo:** exponer el CRUD por HTTP.
-- **Alcance:** `CategoriesController` (`[ApiController]`, ruta según D-06) con los 5 endpoints del contrato de §3; mapeo de errores del servicio a 400/404/409 con ProblemDetails; `AddControllers()`, `AddProblemDetails()`, `AddApplication()` y `MapControllers()` en `Program.cs`; peticiones de ejemplo en `api.http`.
+- **Alcance:** `CategoriesController` (`[ApiController]`, ruta según D-06) con los 5 endpoints del contrato de §3; mapeo de errores del servicio a 400 (`ValidationProblem` con los errores de FluentValidation por campo)/404/409 con ProblemDetails; `GET` acepta `?isActive=` opcional (D-04); `AddControllers()`, `AddProblemDetails()`, `AddApplication()` y `MapControllers()` en `Program.cs`; peticiones de ejemplo en `api.http`.
 - **Archivos previstos:** `src/api/Controllers/CategoriesController.cs` (nuevo), `src/api/Program.cs`, `src/api/api.http`.
 - **Dependencias:** T-04
 - **Decisiones requeridas:** D-04, D-05, D-06
@@ -214,6 +215,10 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 | # | Fecha | Tarea | Evento | Detalle | Archivos / comandos | Verificación | Quién | Commit |
 |---|---|---|---|---|---|---|---|---|
 | 1 | 2026-11-30 | — | `PLANNING` | Contexto creado a partir de la descripción del usuario. Respuestas del usuario: campos Name + Description + IsActive, borrado físico, Id `Guid`, Controllers. | `docs/contexts/CAT-001-context.md` | Lectura de los archivos de §3; `dotnet tool list -g` (dotnet-ef 10.0.14); `dotnet --version` (10.0.113) | Agente | — |
+| 2 | 2026-11-30 | — | `DECISION` | Respuesta del usuario: "1) 100 2) a 3) a 4) sin paginado, con filtro activo 5) Fluent 6) a 7) a". D-02, D-03, D-04 (a), D-05 (b, FluentValidation), D-06, D-07 → `APPROVED`. D-01: `Name` = 100; longitud de `Description` sin confirmar → sigue `PENDING`. | `docs/contexts/CAT-001-context.md` §5 | — | Usuario | — |
+| 3 | 2026-11-30 | T-03, T-05 | `PLANNING` | Plan ajustado por D-05 = b (aún sin aprobar): T-03 añade validadores FluentValidation, paquetes `FluentValidation` + `FluentValidation.DependencyInjectionExtensions` en `application` y tests de validadores; T-05 devuelve `ValidationProblem` por campo y acepta `?isActive=`. Mapeo DTO manual (sin AutoMapper). | `docs/contexts/CAT-001-context.md` §6 | — | Agente | — |
+| 4 | 2026-11-30 | — | `DECISION` | Usuario: "description 500". D-01 → `APPROVED` (`Name` 100, `Description` 500). No quedan decisiones `PENDING`. | `docs/contexts/CAT-001-context.md` §5 | — | Usuario | — |
+| 5 | 2026-11-30 | — | `PLAN_APPROVED` | Usuario: "apruebo el plan" (plan con los ajustes de las filas 2-4). Ninguna tarea autorizada. | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
 
 ## 9. Cierre
 

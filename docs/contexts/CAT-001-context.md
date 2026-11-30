@@ -11,8 +11,8 @@
 - **Creado:** 2026-11-30
 - **Última actualización:** 2026-11-30
 - **Plan aprobado por el usuario:** sí (2026-11-30, bitácora fila 5)
-- **Tarea activa:** T-01
-- **Autorización de ejecución vigente:** T-01 (2026-11-30, bitácora fila 6)
+- **Tarea activa:** T-02
+- **Autorización de ejecución vigente:** T-02 (2026-11-30, bitácora fila 13)
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 ### Estados
@@ -95,13 +95,14 @@ Exponer en la API una administración de categorías: crear, listar, obtener por
 | D-05 | Validación | a) invariantes en el dominio + DataAnnotations en los DTOs de request, sin librerías nuevas · b) FluentValidation | a) sin dependencias nuevas | b) FluentValidation: validadores en `application`, invocados por `CategoryService`; las invariantes del dominio (T-01) se mantienen como segunda barrera | T-03, T-05 | `APPROVED` | 2026-11-30 | Usuario |
 | D-06 | Ruta y formato de errores | a) `/api/categories`, errores como ProblemDetails (RFC 9457), 409 por nombre duplicado · b) otra | a) estándar de ASP.NET Core | a) | T-05 | `APPROVED` | 2026-11-30 | Usuario |
 | D-07 | Tests de integración | a) fuera de alcance: tests unitarios + prueba manual · b) `WebApplicationFactory` + Testcontainers MySQL · c) `WebApplicationFactory` + EF InMemory | a) b) añade Docker a los tests y paquetes; c) no valida el índice único | a) fuera de alcance | — | `APPROVED` | 2026-11-30 | Usuario |
+| D-08 | Fechas UTC al leer de MySQL (Pomelo devuelve `Kind = Unspecified`) | a) `ValueConverter` en `CategoryConfiguration` con `DateTime.SpecifyKind(v, DateTimeKind.Utc)` al leer · b) no resolverlo ahora | a) no cambia tipo de columna ni SQL; queda en T-02 | a) | T-02 | `APPROVED` | 2026-11-30 | Usuario |
 
 Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 
 ## 6. Plan de tareas
 
 ### T-01 — Entidad de dominio `Category`
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-11-30, bitácora fila 11)
 - **Objetivo:** modelar la categoría con sus invariantes.
 - **Alcance:** clase `Category` (Id `Guid` generado en el dominio, `Name`, `Description?`, `IsActive`, fechas según D-02) con fábrica `Create(...)` y métodos `Update(...)`/`Activate()`/`Deactivate()`; `Name` obligatorio, recortado y con longitud máxima (D-01); `Description` vacía se guarda como `null`. Eliminar `src/domain/Class1.cs`. Referencia de `tests/UnitTests` a `domain` y tests de la entidad.
 - **Archivos previstos:** `src/domain/Categories/Category.cs` (nuevo), `src/domain/Class1.cs` (eliminar), `tests/UnitTests/UnitTests.csproj`, `tests/UnitTests/Domain/CategoryTests.cs` (nuevo).
@@ -139,26 +140,70 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
     - Ajuste menor: `src/domain/Common/DomainException.cs` no estaba en "Archivos previstos"; se creó para la "excepción de dominio" que piden los criterios (fila 7).
     - Revisor, menor (corregido): `Update_WithNameLongerThanMax_Throws` no comprobaba que el estado se conserve → renombrado a `Update_WithNameLongerThanMax_ThrowsAndKeepsState` con los asserts de estado.
     - Revisor, menor (para T-02, no se cambia T-01): `DateTime` con `Kind = Utc` solo en memoria; Pomelo lee `datetime(6)` como `Unspecified`. Anotado en §7 Riesgos.
-  - **Commit:** pendiente.
+  - **Commit:** `76a9bb2` (bitácora fila 12).
 
 ### T-02 — Persistencia y migración `AddCategories` (zona sensible)
-- **Estado:** `PENDING`
+- **Estado:** `READY_FOR_REVIEW`
 - **Objetivo:** crear la tabla `Categories`.
 - **Alcance:** `CategoryConfiguration : IEntityTypeConfiguration<Category>` (clave, longitudes, `IsRequired`, índice único sobre `Name`, tipo de Guid según D-03); `DbSet<Category> Categories` en `AgoraDbContext`; migración generada con `dotnet ef migrations add AddCategories --project src/infrastructure --startup-project src/api --output-dir Persistence/Migrations`. Aplicarla **solo** a la base local (`docker compose up -d` + `dotnet ef database update`).
 - **Archivos previstos:** `src/infrastructure/Persistence/Configurations/CategoryConfiguration.cs` (nuevo), `src/infrastructure/Persistence/AgoraDbContext.cs`, `src/infrastructure/Persistence/Migrations/<timestamp>_AddCategories.cs` + `.Designer.cs` (nuevos, generados), `AgoraDbContextModelSnapshot.cs` (regenerado).
 - **Dependencias:** T-01
-- **Decisiones requeridas:** D-03
+- **Decisiones requeridas:** D-03, D-08
 - **Criterios de aceptación:**
-  - [ ] La migración la genera `dotnet ef`, no se escribe a mano.
-  - [ ] El SQL generado crea `Categories` con las columnas, longitudes y el índice único esperados, y `Down` la elimina.
-  - [ ] La migración se aplica sin errores sobre la base local.
+  - [x] La migración la genera `dotnet ef`, no se escribe a mano.
+  - [x] El SQL generado crea `Categories` con las columnas, longitudes y el índice único esperados, y `Down` la elimina.
+  - [ ] La migración se aplica sin errores sobre la base local. — `NOT_RUN`: la ejecuta el usuario (fila 14).
 - **Verificaciones requeridas:**
-  - [ ] `dotnet build Agora.slnx`
-  - [ ] `dotnet format Agora.slnx --verify-no-changes`
-  - [ ] `dotnet ef migrations script InitialCreate AddCategories --project src/infrastructure --startup-project src/api` → revisar el SQL y adjuntarlo al resultado
-  - [ ] `dotnet ef database update` sobre la base local (el usuario puede preferir ejecutarlo él)
-  - [ ] Revisor genérico de `sdd-verificacion`
-- **Resultado:** pendiente.
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes`
+  - [x] `dotnet ef migrations script InitialCreate AddCategories --project src/infrastructure --startup-project src/api` → revisar el SQL y adjuntarlo al resultado
+  - [ ] `dotnet ef database update` sobre la base local — la ejecuta el usuario (bitácora fila 14)
+  - [x] Revisor genérico de `sdd-verificacion`
+- **Resultado:**
+  - **Hecho:** `CategoryConfiguration` (tabla `Categories`, clave `Id` con `ValueGeneratedNever`, `Name` requerido 100, `Description` 500 opcional, `IsActive` requerido, índice único `IX_Categories_Name`, `ValueConverter` que marca `CreatedAt`/`UpdatedAt` como UTC al leer según D-08); `DbSet<Category> Categories` en `AgoraDbContext`; migración `20261130234443_AddCategories` generada con `dotnet ef migrations add` (sin ediciones manuales). Migración **no aplicada** (la aplica el usuario).
+  - **Archivos:**
+    - Creados: `src/infrastructure/Persistence/Configurations/CategoryConfiguration.cs`, `src/infrastructure/Persistence/Migrations/20261130234443_AddCategories.cs`, `src/infrastructure/Persistence/Migrations/20261130234443_AddCategories.Designer.cs`
+    - Modificados: `src/infrastructure/Persistence/AgoraDbContext.cs`, `src/infrastructure/Persistence/Migrations/AgoraDbContextModelSnapshot.cs`
+  - **SQL** (`dotnet ef migrations script InitialCreate AddCategories`):
+
+    ```sql
+    START TRANSACTION;
+    CREATE TABLE `Categories` (
+        `Id` char(36) COLLATE ascii_general_ci NOT NULL,
+        `Name` varchar(100) CHARACTER SET utf8mb4 NOT NULL,
+        `Description` varchar(500) CHARACTER SET utf8mb4 NULL,
+        `IsActive` tinyint(1) NOT NULL,
+        `CreatedAt` datetime(6) NOT NULL,
+        `UpdatedAt` datetime(6) NULL,
+        CONSTRAINT `PK_Categories` PRIMARY KEY (`Id`)
+    ) CHARACTER SET=utf8mb4;
+
+    CREATE UNIQUE INDEX `IX_Categories_Name` ON `Categories` (`Name`);
+
+    INSERT INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`)
+    VALUES ('20261130234443_AddCategories', '9.0.23');
+
+    COMMIT;
+    ```
+
+    `Down`: `DropTable("Categories")`.
+  - **Verificaciones:**
+
+    | Criterio / verificación | Comprobación | Resultado |
+    |---|---|---|
+    | Migración generada por `dotnet ef` | `dotnet ef migrations add AddCategories ...` → exit 0, "Done." | `PASS` |
+    | SQL con columnas, longitudes, índice único; `Down` elimina | script SQL de arriba + lectura de `Up`/`Down`; revisor confirma migración, Designer y snapshot coherentes | `PASS` |
+    | Migración aplicada sin errores en la base local | la ejecuta el usuario | `NOT_RUN` (pendiente del usuario) |
+    | `dotnet build Agora.slnx` | exit 0; 0 advertencias, 0 errores | `PASS` |
+    | `dotnet format Agora.slnx --verify-no-changes` | exit 2; solo `Program.cs(39,28)` y `(42,11)` (preexistente, `_config.md`); 0 errores en otros archivos | `NOT_RUN` (falla preexistente conocida) |
+    | `dotnet test Agora.slnx` (regresión) | UnitTests 23/23, IntegrationTests 1/1 | `PASS` |
+    | Revisor genérico | 0 críticos, 1 menor (comentario de collation, corregido) | `PASS` |
+  - **Limitaciones / desvíos:**
+    - Ajuste menor (D-08, fila 14): `ValueConverter` UTC en `CategoryConfiguration`; no cambia el esquema (el snapshot no registra converters). Lectura real con `Kind = Utc` no verificada en ejecución.
+    - Revisor, menor (corregido): el comentario del índice afirmaba collation `utf8mb4_unicode_ci`. El SQL declara `CHARACTER SET utf8mb4` sin `COLLATE`, así que MySQL usa la collation por defecto del charset (probablemente `utf8mb4_0900_ai_ci`, no verificado). Comentario corregido.
+    - Observación para el usuario (no es un error de T-02): con una collation `_ai_ci` el índice único tampoco distingue acentos ("Electronica" choca con "Electrónica"). Ninguna decisión lo cubre. Comprobar tras aplicar: `SHOW FULL COLUMNS FROM Categories;`.
+    - Corrección de §4: la herramienta global `dotnet-ef` instalada es 9.0.11, no 10.0.14 (`dotnet tool list -g`). Generó la migración sin error (solo aviso de versión menor que el runtime 9.0.23).
+  - **Commit:** pendiente.
 
 ### T-03 — Casos de uso en `application`
 - **Estado:** `PENDING`
@@ -247,6 +292,13 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 | 8 | 2026-11-30 | T-01 | `IMPLEMENTATION` | Entidad `Category` + `DomainException` + 22 tests; referencia de `UnitTests` a `domain`; `Class1.cs` eliminado. Tras el revisor: test de `Update` con nombre largo ahora comprueba que el estado se conserva. Riesgo de `DateTimeKind` anotado en §7 para T-02. | `src/domain/Categories/Category.cs`, `src/domain/Common/DomainException.cs`, `src/domain/Class1.cs` (eliminado), `tests/UnitTests/UnitTests.csproj`, `tests/UnitTests/Domain/CategoryTests.cs` | — | Agente | — |
 | 9 | 2026-11-30 | T-01 | `VERIFICATION` | `dotnet build Agora.slnx` → exit 0, 0 advertencias/0 errores (`PASS`) · `dotnet format Agora.slnx --verify-no-changes` → exit 2, solo `Program.cs(39,28)`/`(42,11)` preexistentes (`NOT_RUN`) · `dotnet test Agora.slnx --filter "FullyQualifiedName~CategoryTests"` → 22/22 (`PASS`) · revisor genérico → 0 críticos, 3 menores (1 corregido, 1 registrado como ajuste, 1 riesgo de T-02) | — | ver Resultado de T-01 | Agente | — |
 | 10 | 2026-11-30 | T-01 | `READY_FOR_REVIEW` | T-01 entregada para revisión del usuario. | `docs/contexts/CAT-001-context.md` | — | Agente | — |
+| 11 | 2026-11-30 | T-01 | `TASK_APPROVED` | Usuario: "apruebo T-01, empieza T-02". T-01 → `APPROVED`. | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 12 | 2026-11-30 | T-01 | `COMMIT` | `76a9bb2` "feat: agregar entidad categoria": `Category.cs`, `DomainException.cs`, `CategoryTests.cs`, `UnitTests.csproj`, `Class1.cs` (eliminado), contexto. Solo archivos de T-01. | `git show --stat 76a9bb2` | — | Usuario | `76a9bb2` |
+| 13 | 2026-11-30 | T-02 | `TASK_AUTHORIZED` | Usuario: "apruebo T-01, empieza T-02". Comprobaciones previas OK (T-01 `APPROVED`, D-03 `APPROVED`, ninguna otra tarea abierta). T-02 → `IN_PROGRESS`. | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 14 | 2026-11-30 | T-02 | `DECISION` | Usuario: D-08 = a (`ValueConverter` UTC en `CategoryConfiguration`, sale del riesgo del revisor de T-01); `dotnet ef database update` lo ejecuta el usuario. Ajuste menor del alcance de T-02: el converter no cambia el esquema. | `docs/contexts/CAT-001-context.md` §5, §6 | — | Usuario | — |
+| 15 | 2026-11-30 | T-02 | `IMPLEMENTATION` | `CategoryConfiguration` + `DbSet` + migración `20261130234443_AddCategories` generada con `dotnet ef migrations add` (no aplicada). Tras el revisor: comentario de collation corregido. Corrección de §4: `dotnet-ef` global es 9.0.11, no 10.0.14. | `src/infrastructure/Persistence/Configurations/CategoryConfiguration.cs`, `AgoraDbContext.cs`, `Migrations/20261130234443_AddCategories*.cs`, `AgoraDbContextModelSnapshot.cs` | `dotnet tool list -g` | Agente | — |
+| 16 | 2026-11-30 | T-02 | `VERIFICATION` | `dotnet ef migrations script InitialCreate AddCategories` → exit 0, SQL en el Resultado (`PASS`) · `dotnet build Agora.slnx` → 0/0 (`PASS`) · `dotnet format --verify-no-changes` → solo `Program.cs` preexistente (`NOT_RUN`) · `dotnet test Agora.slnx` → 23/23 + 1/1 (`PASS`) · revisor → 0 críticos, 1 menor corregido (`PASS`) · `dotnet ef database update` → `NOT_RUN` (usuario) | — | ver Resultado de T-02 | Agente | — |
+| 17 | 2026-11-30 | T-02 | `READY_FOR_REVIEW` | T-02 entregada; pendiente que el usuario aplique la migración y confirme. | `docs/contexts/CAT-001-context.md` | — | Agente | — |
 
 ## 9. Cierre
 
@@ -264,4 +316,4 @@ El contexto pasa a `COMPLETED` solo si se cumplen todas las condiciones:
 
 | Commit | Tareas |
 |---|---|
-| — | — |
+| `76a9bb2` | T-01 |

@@ -1,0 +1,53 @@
+using infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using MySqlConnector;
+
+namespace infrastructure;
+
+public static class DependencyInjection
+{
+    // Versión del servidor fija para no necesitar conexión al generar migraciones.
+    private static readonly MySqlServerVersion ServerVersion = new(new Version(8, 4, 0));
+
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString = GetConnectionString(configuration);
+
+        services.AddDbContext<AgoraDbContext>(options =>
+            options.UseMySql(connectionString, ServerVersion));
+
+        return services;
+    }
+
+    /// <summary>
+    /// Usa ConnectionStrings:DefaultConnection si está definida; si no, la arma
+    /// con las variables MYSQL_* (las mismas del .env que usa compose.yaml).
+    /// </summary>
+    private static string GetConnectionString(IConfiguration configuration)
+    {
+        var explicitConnectionString = configuration.GetConnectionString("DefaultConnection");
+        if (!string.IsNullOrWhiteSpace(explicitConnectionString))
+        {
+            return explicitConnectionString;
+        }
+
+        var builder = new MySqlConnectionStringBuilder
+        {
+            Server = configuration["MYSQL_HOST"] ?? "localhost",
+            Port = uint.TryParse(configuration["MYSQL_PORT"], out var port) ? port : 3306,
+            Database = Required(configuration, "MYSQL_DATABASE"),
+            UserID = Required(configuration, "MYSQL_USER"),
+            Password = Required(configuration, "MYSQL_PASSWORD"),
+        };
+
+        return builder.ConnectionString;
+    }
+
+    private static string Required(IConfiguration configuration, string key) =>
+        configuration[key] is { Length: > 0 } value
+            ? value
+            : throw new InvalidOperationException(
+                $"Falta la variable de configuración '{key}'. Revisa tu archivo .env (ver .env.example).");
+}

@@ -1,0 +1,54 @@
+{
+  "version": 2,
+  "skills": {
+    "odd": {
+      "source": "dubersantiago/dusa-skills",
+      "commit": "817342a56799659c46cb3876c887974044a511df",
+      "sourceType": "github",
+      "skillPath": "skills/odd/odd/SKILL.md",
+      "computedHash": "8952b896777713db5b335a79e0640ecd8119758700bd5fb03f6b3dc3cce87e1d"
+    },
+    "sdd": {
+      "source": "dubersantiago/dusa-skills",
+      "commit": "817342a56799659c46cb3876c887974044a511df",
+      "sourceType": "github",
+      "skillPath": "skills/sdd/sdd/SKILL.md",
+      "computedHash": "027a751e5236a96ec99109c79167d83fa8cc548e34def703080db83adee6bca0"
+    },
+    "sdd-auditoria": {
+      "source": "dubersantiago/dusa-skills",
+      "commit": "817342a56799659c46cb3876c887974044a511df",
+      "sourceType": "github",
+      "skillPath": "skills/sdd/sdd-auditoria/SKILL.md",
+      "computedHash": "678bc40ff407b2d93212dfa4441d5c5a2c14dd60dde331fb3f68e872a40026f8"
+    },
+    "sdd-ejecucion": {
+      "source": "dubersantiago/dusa-skills",
+      "commit": "817342a56799659c46cb3876c887974044a511df",
+      "sourceType": "github",
+      "skillPath": "skills/sdd/sdd-ejecucion/SKILL.md",
+      "computedHash": "7d87f0aa895b15244eea8da0e76cbc9658f44e864a42a3636870b7d0e870aaab"
+    },
+    "sdd-mantenimiento": {
+      "source": "dubersantiago/dusa-skills",
+      "commit": "817342a56799659c46cb3876c887974044a511df",
+      "sourceType": "github",
+      "skillPath": "skills/sdd/sdd-mantenimiento/SKILL.md",
+      "computedHash": "d74e0b0a75e8c97f456565d35f2d2d1b96ecea537c37acfa61c38ad88a287eb4"
+    },
+    "sdd-planificacion": {
+      "source": "dubersantiago/dusa-skills",
+      "commit": "817342a56799659c46cb3876c887974044a511df",
+      "sourceType": "github",
+      "skillPath": "skills/sdd/sdd-planificacion/SKILL.md",
+      "computedHash": "2b629eed7995e6f3a49fb331302947e03f4150febec734a35b2c50ef750eae43"
+    },
+    "sdd-verificacion": {
+      "source": "dubersantiago/dusa-skills",
+      "commit": "817342a56799659c46cb3876c887974044a511df",
+      "sourceType": "github",
+      "skillPath": "skills/sdd/sdd-verificacion/SKILL.md",
+      "computedHash": "1b8dcdf538059bb2f476e848a0d044bbe497517651580c538f66ff9a38c8131e"
+    }
+  }
+}

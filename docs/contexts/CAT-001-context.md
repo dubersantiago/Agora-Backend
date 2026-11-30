@@ -4,15 +4,15 @@
 
 - **ID:** CAT-001
 - **Modo:** normal (incluye migración y cambio de modelo en `AgoraDbContext`: área siempre en modo normal)
-- **Estado del contexto:** `PLAN_APPROVED`
+- **Estado del contexto:** `IN_PROGRESS`
 - **Spec / brief:** sin spec — descripción del usuario ("crear un CRUD de categorías") + respuestas del usuario del 2026-11-30
 - **Área:** `src/domain`, `src/application`, `src/infrastructure` (incl. `Persistence/Migrations`), `src/api`, `tests/UnitTests`
 - **Rama de trabajo:** `development`
 - **Creado:** 2026-11-30
 - **Última actualización:** 2026-11-30
 - **Plan aprobado por el usuario:** sí (2026-11-30, bitácora fila 5)
-- **Tarea activa:** ninguna
-- **Autorización de ejecución vigente:** ninguna
+- **Tarea activa:** T-01
+- **Autorización de ejecución vigente:** T-01 (2026-11-30, bitácora fila 6)
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 ### Estados
@@ -101,23 +101,45 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 ## 6. Plan de tareas
 
 ### T-01 — Entidad de dominio `Category`
-- **Estado:** `PENDING`
+- **Estado:** `READY_FOR_REVIEW`
 - **Objetivo:** modelar la categoría con sus invariantes.
 - **Alcance:** clase `Category` (Id `Guid` generado en el dominio, `Name`, `Description?`, `IsActive`, fechas según D-02) con fábrica `Create(...)` y métodos `Update(...)`/`Activate()`/`Deactivate()`; `Name` obligatorio, recortado y con longitud máxima (D-01); `Description` vacía se guarda como `null`. Eliminar `src/domain/Class1.cs`. Referencia de `tests/UnitTests` a `domain` y tests de la entidad.
 - **Archivos previstos:** `src/domain/Categories/Category.cs` (nuevo), `src/domain/Class1.cs` (eliminar), `tests/UnitTests/UnitTests.csproj`, `tests/UnitTests/Domain/CategoryTests.cs` (nuevo).
 - **Dependencias:** ninguna
 - **Decisiones requeridas:** D-01, D-02
 - **Criterios de aceptación:**
-  - [ ] Crear con nombre vacío/espacios o más largo que el máximo lanza excepción de dominio.
-  - [ ] El nombre se guarda recortado; una descripción en blanco queda `null`.
-  - [ ] `Update` cambia los datos y, si D-02 = a, fija `UpdatedAt`.
-  - [ ] `domain` sigue sin referencias a otros proyectos ni paquetes.
+  - [x] Crear con nombre vacío/espacios o más largo que el máximo lanza excepción de dominio.
+  - [x] El nombre se guarda recortado; una descripción en blanco queda `null`.
+  - [x] `Update` cambia los datos y, si D-02 = a, fija `UpdatedAt`.
+  - [x] `domain` sigue sin referencias a otros proyectos ni paquetes.
 - **Verificaciones requeridas:**
-  - [ ] `dotnet build Agora.slnx`
-  - [ ] `dotnet format Agora.slnx --verify-no-changes` (falla preexistente en `Program.cs`, ver `_config.md`)
-  - [ ] `dotnet test Agora.slnx --filter "FullyQualifiedName~CategoryTests"`
-  - [ ] Revisor genérico de `sdd-verificacion`
-- **Resultado:** pendiente.
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes` (falla preexistente en `Program.cs`, ver `_config.md`)
+  - [x] `dotnet test Agora.slnx --filter "FullyQualifiedName~CategoryTests"`
+  - [x] Revisor genérico de `sdd-verificacion`
+- **Resultado:**
+  - **Hecho:** entidad `Category` (`domain.Categories`) con `Id` `Guid` generado en `Create`, `Name` (obligatorio, recortado, máx. 100), `Description` (opcional, recortada, en blanco → `null`, máx. 500), `IsActive` (por defecto `true`), `CreatedAt` UTC y `UpdatedAt` UTC nulo hasta la primera edición (D-01, D-02). Métodos `Create(name, description, isActive = true)`, `Update(name, description)` (valida ambos campos antes de asignar: si falla, la entidad no cambia), `Activate()`/`Deactivate()` (solo fijan `UpdatedAt` si el estado cambia). Constructor privado sin parámetros y setters privados para EF Core (T-02). Las invariantes lanzan `DomainException`. 22 tests unitarios.
+  - **Archivos:**
+    - Creados: `src/domain/Categories/Category.cs`, `src/domain/Common/DomainException.cs`, `tests/UnitTests/Domain/CategoryTests.cs`
+    - Modificados: `tests/UnitTests/UnitTests.csproj` (`ProjectReference` a `domain`)
+    - Eliminados: `src/domain/Class1.cs` (confirmado por el usuario, fila 6)
+  - **Verificaciones:**
+
+    | Criterio / verificación | Comprobación | Resultado |
+    |---|---|---|
+    | Nombre vacío/espacios/`null` o > 100 lanza excepción | `Create_WithBlankName_Throws` (3 casos), `Create_WithNameLongerThanMax_Throws`, `Update_WithBlankName_ThrowsAndKeepsState`, `Update_WithNameLongerThanMax_ThrowsAndKeepsState` | `PASS` |
+    | Nombre recortado; descripción en blanco → `null` | `Create_TrimsNameAndDescription`, `Create_WithBlankDescription_StoresNull` (3 casos), `Create_WithNameAtMaxAfterTrim_Succeeds` | `PASS` |
+    | `Update` cambia datos y fija `UpdatedAt` | `Update_ChangesDataAndSetsUpdatedAt` y tests de `Activate`/`Deactivate` | `PASS` |
+    | `domain` sin referencias | `src/domain/domain.csproj` sin cambios (sin `ProjectReference` ni `PackageReference`); confirmado por el revisor | `PASS` |
+    | `dotnet build Agora.slnx` | exit 0; 0 advertencias, 0 errores | `PASS` |
+    | `dotnet format Agora.slnx --verify-no-changes` | exit 2; solo `Program.cs(39,28)` y `(42,11)` `error WHITESPACE` (preexistente, `_config.md`); ningún archivo de T-01 | `NOT_RUN` (falla preexistente conocida) |
+    | `dotnet test Agora.slnx --filter "FullyQualifiedName~CategoryTests"` | exit 0; UnitTests 22/22 (IntegrationTests sin tests que coincidan) | `PASS` |
+    | Revisor genérico | 0 críticos, 3 menores (ver desvíos) | `PASS` |
+  - **Limitaciones / desvíos:**
+    - Ajuste menor: `src/domain/Common/DomainException.cs` no estaba en "Archivos previstos"; se creó para la "excepción de dominio" que piden los criterios (fila 7).
+    - Revisor, menor (corregido): `Update_WithNameLongerThanMax_Throws` no comprobaba que el estado se conserve → renombrado a `Update_WithNameLongerThanMax_ThrowsAndKeepsState` con los asserts de estado.
+    - Revisor, menor (para T-02, no se cambia T-01): `DateTime` con `Kind = Utc` solo en memoria; Pomelo lee `datetime(6)` como `Unspecified`. Anotado en §7 Riesgos.
+  - **Commit:** pendiente.
 
 ### T-02 — Persistencia y migración `AddCategories` (zona sensible)
 - **Estado:** `PENDING`
@@ -206,6 +228,7 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
   - Generar la migración arranca `AddInfrastructure`, que exige las variables `MYSQL_*` (`DependencyInjection.cs:40-42`) → necesita el `.env` local (ya se usó para `InitialCreate`).
   - Índice único sobre `Name` sin distinguir mayúsculas por la collation → coherente con la regla de duplicado de T-03; si la base se creara con otra collation, cambiaría el comportamiento.
   - Tocar `Program.cs` en T-05 → `dotnet format` corregirá de paso la falla de formato preexistente de las líneas 39 y 42 (ajuste menor; se registrará).
+  - (Revisor T-01) `CreatedAt`/`UpdatedAt` son `DateTime` UTC solo en memoria: Pomelo/MySqlConnector las rehidrata con `Kind = Unspecified` y la API las serializaría sin `Z`. Opción para T-02: `ValueConverter` en `CategoryConfiguration` con `DateTime.SpecifyKind(v, DateTimeKind.Utc)` al leer. Decidir al iniciar T-02.
 - **Observaciones fuera de alcance (no tocar sin pedirlo):**
   - `src/api/api.http:3` todavía apunta a `/weatherforecast/`, que no existe. T-05 solo añade peticiones; borrar esa línea requiere tu confirmación.
   - `tests/*/UnitTest1.cs` son tests vacíos de plantilla.
@@ -219,6 +242,11 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 | 3 | 2026-11-30 | T-03, T-05 | `PLANNING` | Plan ajustado por D-05 = b (aún sin aprobar): T-03 añade validadores FluentValidation, paquetes `FluentValidation` + `FluentValidation.DependencyInjectionExtensions` en `application` y tests de validadores; T-05 devuelve `ValidationProblem` por campo y acepta `?isActive=`. Mapeo DTO manual (sin AutoMapper). | `docs/contexts/CAT-001-context.md` §6 | — | Agente | — |
 | 4 | 2026-11-30 | — | `DECISION` | Usuario: "description 500". D-01 → `APPROVED` (`Name` 100, `Description` 500). No quedan decisiones `PENDING`. | `docs/contexts/CAT-001-context.md` §5 | — | Usuario | — |
 | 5 | 2026-11-30 | — | `PLAN_APPROVED` | Usuario: "apruebo el plan" (plan con los ajustes de las filas 2-4). Ninguna tarea autorizada. | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 6 | 2026-11-30 | T-01 | `TASK_AUTHORIZED` | Usuario: "empecemos con T-01". Comprobaciones previas OK (plan aprobado, sin dependencias, D-01 y D-02 `APPROVED`, ninguna otra tarea abierta). Usuario confirma borrar `src/domain/Class1.cs`. T-01 → `IN_PROGRESS`. | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 7 | 2026-11-30 | T-01 | `SCOPE_CHANGE` | Menor: nuevo `src/domain/Common/DomainException.cs` (fuera de "Archivos previstos") para la excepción de dominio de los criterios. No cambia objetivo ni decisiones. | `src/domain/Common/DomainException.cs` | — | Agente | — |
+| 8 | 2026-11-30 | T-01 | `IMPLEMENTATION` | Entidad `Category` + `DomainException` + 22 tests; referencia de `UnitTests` a `domain`; `Class1.cs` eliminado. Tras el revisor: test de `Update` con nombre largo ahora comprueba que el estado se conserva. Riesgo de `DateTimeKind` anotado en §7 para T-02. | `src/domain/Categories/Category.cs`, `src/domain/Common/DomainException.cs`, `src/domain/Class1.cs` (eliminado), `tests/UnitTests/UnitTests.csproj`, `tests/UnitTests/Domain/CategoryTests.cs` | — | Agente | — |
+| 9 | 2026-11-30 | T-01 | `VERIFICATION` | `dotnet build Agora.slnx` → exit 0, 0 advertencias/0 errores (`PASS`) · `dotnet format Agora.slnx --verify-no-changes` → exit 2, solo `Program.cs(39,28)`/`(42,11)` preexistentes (`NOT_RUN`) · `dotnet test Agora.slnx --filter "FullyQualifiedName~CategoryTests"` → 22/22 (`PASS`) · revisor genérico → 0 críticos, 3 menores (1 corregido, 1 registrado como ajuste, 1 riesgo de T-02) | — | ver Resultado de T-01 | Agente | — |
+| 10 | 2026-11-30 | T-01 | `READY_FOR_REVIEW` | T-01 entregada para revisión del usuario. | `docs/contexts/CAT-001-context.md` | — | Agente | — |
 
 ## 9. Cierre
 

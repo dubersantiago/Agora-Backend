@@ -1,0 +1,12 @@
+# Secretos: la configuración se pasa al contenedor en tiempo de ejecución.
+.env
+.env.*
+
+**/bin/
+**/obj/
+.git/
+.claude/
+.vs/
+.vscode/
+docs/
+tests/

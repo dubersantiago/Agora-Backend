@@ -1,3 +1,4 @@
+using System.Text.Json;
 using api.Contracts.Categories;
 using application.Categories.Commands;
 using application.Categories.Dtos;
@@ -95,7 +96,8 @@ public sealed class CategoriesController(
         {
             foreach (var message in messages)
             {
-                modelState.AddModelError(field, message);
+                // Claves en camelCase como el resto del JSON: "Name" → "name" (D-16).
+                modelState.AddModelError(JsonNamingPolicy.CamelCase.ConvertName(field), message);
             }
         }
 

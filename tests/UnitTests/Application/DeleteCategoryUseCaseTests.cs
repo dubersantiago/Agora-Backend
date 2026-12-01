@@ -28,6 +28,19 @@ public class DeleteCategoryUseCaseTests
     }
 
     [Fact]
+    public async Task CategoryDeletedBeforeSave_ReturnsNotFound()
+    {
+        var category = Category.Create("Libros", null);
+        _repository.Seed(category);
+        _repository.ThrowNotFoundOnSave = true;
+
+        var result = await _useCase.ExecuteAsync(category.Id);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.NotFound, result.Error!.Type);
+    }
+
+    [Fact]
     public async Task MissingCategory_ReturnsNotFound()
     {
         var result = await _useCase.ExecuteAsync(Guid.NewGuid());

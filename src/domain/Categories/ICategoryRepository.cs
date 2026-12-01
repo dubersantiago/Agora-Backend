@@ -28,5 +28,8 @@ public interface ICategoryRepository
     /// <exception cref="CategoryNameConflictException">
     /// El nombre choca con otra categoría (p. ej. dos altas simultáneas con el mismo nombre).
     /// </exception>
+    /// <exception cref="CategoryNotFoundException">
+    /// La categoría que se modifica o elimina ya no existe (otra petición la eliminó después de leerla).
+    /// </exception>
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

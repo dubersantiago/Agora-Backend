@@ -11,8 +11,8 @@
 - **Creado:** 2026-11-30
 - **Última actualización:** 2026-12-01
 - **Plan aprobado por el usuario:** sí para T-01 a T-05 (2026-11-30, bitácora fila 5; plan ajustado: filas 25 y 48); ampliación T-06 a T-09: sí (2026-12-01, fila 56)
-- **Tarea activa:** T-06
-- **Autorización de ejecución vigente:** T-06 (2026-12-01, bitácora fila 57)
+- **Tarea activa:** T-09 (`READY_FOR_REVIEW`)
+- **Autorización de ejecución vigente:** T-09 (2026-12-01, bitácora fila 88)
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 ### Estados
@@ -34,7 +34,7 @@ Exponer en la API una administración de categorías: crear, listar, obtener por
 - `CategoriesController` en `src/api` (controllers, según el usuario) y su registro en `Program.cs`.
 - Tests unitarios de dominio y de casos de uso.
 - Peticiones de ejemplo en `src/api/api.http`.
-- Ampliación (fila 54, aprobada en la fila 56): manejo global de excepciones con ProblemDetails (T-06), claves de errores de validación en camelCase (T-07), campos obligatorios en el OpenAPI (T-08) y concurrencia en Update/Delete (T-09).
+- Ampliación (fila 54, aprobada en la fila 56; reducida en la fila 83): manejo global de excepciones con ProblemDetails (T-06), claves de errores de FluentValidation en camelCase (T-07) y concurrencia simple en Update/Delete (T-09). T-08 (OpenAPI) descartada.
 
 ### No incluye
 - Autenticación/autorización de los endpoints (no existe aún en el proyecto).
@@ -102,9 +102,10 @@ Exponer en la API una administración de categorías: crear, listar, obtener por
 | D-11 | `isActive` al crear (fila 45) | a) solo quitarlo del request HTTP · b) quitarlo del request y de `CreateCategoryCommand` · c) b + quitar el parámetro `isActive` de `Category.Create` | b) contrato limpio sin tocar el dominio | c) toda categoría nace activa; se quita de API, application y dominio | T-05 (retoca código de T-01 y T-03) | `APPROVED` | 2026-11-30 | Usuario |
 
 | D-12 | Manejo de excepciones no controladas (fila 54) | a) `UseExceptionHandler()` + `UseStatusCodePages()` de ASP.NET Core con `AddProblemDetails` · b) `IExceptionHandler` propio (`GlobalExceptionHandler` en `src/api`) que registra la excepción y responde 500 ProblemDetails genérico, + `UseStatusCodePages()` | b) punto único para traducir excepciones conocidas (lo puede usar T-09) sin exponer detalles internos | b) | T-06 | `APPROVED` | 2026-12-01 | Usuario |
-| D-13 | Claves de `errors` en los 400 (fila 54) | a) camelCase solo en los errores de FluentValidation (en `ToModelState` del controller) · b) a + normalizar los errores de binding de MVC (`$.isActive` → `isActive`) con `InvalidModelStateResponseFactory` · c) `PropertyNameResolver` global de FluentValidation en `application` | b) un único formato de claves para el cliente; c acopla `application` a la convención JSON | b) | T-07 | `APPROVED` | 2026-12-01 | Usuario |
-| D-14 | Campos obligatorios en OpenAPI (fila 54) | a) transformador de esquema en `AddOpenApi` + atributo marcador en los requests: `required` y no nullable solo en el documento, runtime sin cambios · b) campos no nullable con `[Required]`/`required`: MVC/System.Text.Json rechazan antes que FluentValidation (otros mensajes y claves; deshace el diseño de T-05) · c) dejarlo así | a) corrige la documentación sin cambiar el comportamiento | a) | T-08 | `APPROVED` | 2026-12-01 | Usuario |
+| D-13 | Claves de `errors` en los 400 (fila 54) | a) camelCase solo en los errores de FluentValidation (en `ToModelState` del controller) · b) a + normalizar los errores de binding de MVC (`$.isActive` → `isActive`) con `InvalidModelStateResponseFactory` · c) `PropertyNameResolver` global de FluentValidation en `application` | b) un único formato de claves para el cliente; c acopla `application` a la convención JSON | b) | T-07 | `SUPERSEDED` por D-16 (fila 83) | 2026-12-01 | Usuario |
+| D-14 | Campos obligatorios en OpenAPI (fila 54) | a) transformador de esquema en `AddOpenApi` + atributo marcador en los requests: `required` y no nullable solo en el documento, runtime sin cambios · b) campos no nullable con `[Required]`/`required`: MVC/System.Text.Json rechazan antes que FluentValidation (otros mensajes y claves; deshace el diseño de T-05) · c) dejarlo así | a) corrige la documentación sin cambiar el comportamiento | a) | T-08 | `REJECTED` (fila 83: T-08 descartada) | 2026-12-01 | Usuario |
 | D-15 | Concurrencia entre `GetByIdAsync` y `SaveChangesAsync` (§7, filas 36 y 54) | a) el repositorio traduce `DbUpdateConcurrencyException` a una excepción de dominio y Update/Delete responden 404 · b) a + concurrencia optimista (columna de versión con migración, `version`/ETag en el contrato, 409/412 al editar con versión vieja) · c) traducirla en el handler de T-06 a 409 genérico · d) aceptarla (500 ProblemDetails tras T-06) | a) cierra el 500 sin migración ni cambio de contrato; b como trabajo aparte si habrá edición simultánea | a) | T-09 | `APPROVED` | 2026-12-01 | Usuario |
+| D-16 | Claves de `errors` en los 400 (reemplaza a D-13, fila 83) | a) solo los errores de FluentValidation en camelCase, con una línea en `ToModelState` del controller; los de binding de MVC quedan como `$.campo` · b) mantener `ValidationProblemResponseFactory` · c) revertir a PascalCase | a) mínimo suficiente; el usuario considera b sobreingeniería | a) | T-07 | `APPROVED` | 2026-12-01 | Usuario |
 
 Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 
@@ -368,46 +369,94 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
   - **Commit:** `a8bb07e` (bitácora fila 53; commit compartido con T-04).
 
 ### T-06 — Manejo global de excepciones con ProblemDetails
-- **Estado:** `IN_PROGRESS` (2026-12-01, bitácora fila 57)
+- **Estado:** `APPROVED` (2026-12-01, bitácora fila 70)
 - **Objetivo:** que toda excepción no controlada y los errores sin cuerpo (404 de ruta, 405) respondan `application/problem+json`, sin exponer detalles internos. Hallazgo del revisor de T-05; prioridad del usuario.
-- **Ajuste (filas 61-62):** además traduce `DomainException` a 400 con el mensaje del dominio.
+- **Ajustes:** traduce además `DomainException` a 400 con el mensaje del dominio (filas 61-62); comentario en `DomainException` sobre su mensaje visible al cliente (fila 66).
 - **Alcance (según D-12 = b):** `GlobalExceptionHandler : IExceptionHandler` que registra la excepción en el log y escribe un 500 ProblemDetails genérico vía `IProblemDetailsService`; `AddExceptionHandler<GlobalExceptionHandler>()`, `UseExceptionHandler()` y `UseStatusCodePages()` en `Program.cs`. Con D-12 = a: sin clase propia.
 - **Archivos previstos:** `src/api/ExceptionHandling/GlobalExceptionHandler.cs` (nuevo, solo con b), `src/api/Program.cs`.
 - **Dependencias:** T-05
 - **Decisiones requeridas:** D-12
 - **Criterios de aceptación:**
-  - [ ] Una excepción no controlada responde 500 `application/problem+json` con `title`, `status` y `traceId`, sin mensaje interno ni stack trace.
-  - [ ] `GET /api/categories/abc` → 404 ProblemDetails; un método no soportado (p. ej. `PATCH /api/categories`) → 405 ProblemDetails.
-  - [ ] Los 400/404/409 actuales de los casos de uso no cambian; `GET /health` sigue respondiendo 200.
+  - [x] Una excepción no controlada responde 500 `application/problem+json` con `title`, `status` y `traceId`, sin mensaje interno ni stack trace.
+  - [x] `GET /api/categories/abc` → 404 ProblemDetails; un método no soportado (p. ej. `PATCH /api/categories`) → 405 ProblemDetails.
+  - [x] Los 400/404/409 actuales de los casos de uso no cambian; `GET /health` sigue respondiendo 200.
 - **Verificaciones requeridas:**
-  - [ ] `dotnet build Agora.slnx`
-  - [ ] `dotnet format Agora.slnx --verify-no-changes`
-  - [ ] `dotnet test Agora.slnx` (regresión)
-  - [ ] Prueba manual: `dotnet run --project src/api`; provocar un 500 deteniendo MySQL (`docker compose stop`) y llamando a `GET /api/categories`; luego levantarlo de nuevo y probar 404 de ruta, 405 y el flujo de `api.http`
-  - [ ] Revisor genérico de `sdd-verificacion`
-- **Resultado:** —
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes`
+  - [x] `dotnet test Agora.slnx` (regresión)
+  - [x] Prueba manual: `dotnet run --project src/api`; provocar un 500 deteniendo MySQL (`docker compose stop`; en este equipo `podman stop agora-mysql`) y llamando a `GET /api/categories`; luego levantarlo de nuevo y probar 404 de ruta, 405 y el flujo de `api.http`
+  - [x] Revisor genérico de `sdd-verificacion`
+- **Resultado:**
+  - **Hecho:** `GlobalExceptionHandler : IExceptionHandler` en `src/api/ExceptionHandling/`: `DomainException` → 400 ProblemDetails con `detail` = mensaje de la invariante y log `Warning`; cualquier otra excepción → 500 ProblemDetails genérico (sin mensaje ni traza) y log `Error` con método y ruta (sin query string). Devuelve siempre `true` para que el middleware no duplique el log. `Program.cs`: `AddExceptionHandler<GlobalExceptionHandler>()`, `UseExceptionHandler()` y `UseStatusCodePages()` (404 de ruta y 405 con ProblemDetails). `DomainException` documenta que su mensaje llega al cliente.
+  - **Archivos:**
+    - Creados: `src/api/ExceptionHandling/GlobalExceptionHandler.cs`
+    - Modificados: `src/api/Program.cs`, `src/domain/Common/DomainException.cs` (solo comentario)
+  - **Verificaciones:**
+
+    | Criterio / verificación | Comprobación | Resultado |
+    |---|---|---|
+    | 500 ProblemDetails sin detalles internos | `GET /api/categories` con tabla inexistente y con MySQL detenido → 500 `application/problem+json` con `type`, `title`, `status`, `traceId`; log una vez por petición (handler 1, middleware 0); `Accept: text/html` → 500 sin cuerpo, log una vez | `PASS` |
+    | `DomainException` → 400 | Arnés temporal en el scratchpad (no queda en el repo; por HTTP es inalcanzable porque los validadores cubren las mismas reglas): 400 `problem+json` con `detail`; `InvalidOperationException("secreto interno")` → 500 sin el mensaje | `PASS` |
+    | 404 de ruta / 405 | `GET /api/categories/abc`, `GET /api/nada` → 404 `problem+json`; `PATCH /api/categories` → 405 `problem+json` | `PASS` |
+    | 400/404/409 sin cambios, `/health` | Flujo de `api.http` contra MySQL: POST 201, duplicado `LÍBROS` 409, sin `name` 400, lista/filtro 200, GET 200, PUT 200, PUT sin `isActive` 400, id inexistente 404, DELETE 204, DELETE repetido 404; `/health` 200 | `PASS` |
+    | `dotnet build Agora.slnx` | exit 0; 0 advertencias, 0 errores | `PASS` |
+    | `dotnet format Agora.slnx --verify-no-changes` | exit 0 | `PASS` |
+    | `dotnet test Agora.slnx` | UnitTests 55/55, IntegrationTests 1/1 | `PASS` |
+    | Revisor genérico (2 pasadas) | 0 críticos; 1 menor corregido (log duplicado sin JSON); 2 menores: 400 de dominio sin `errors` (otra actividad, fila 66) y `DomainException` sin documentar (corregido, fila 66) | `PASS` |
+  - **Limitaciones / desvíos:**
+    - En .NET 10 `ExceptionHandlerMiddleware` no registra la excepción si un `IExceptionHandler` la maneja: el log va en el handler (verificado en ejecución).
+    - `[LoggerMessage]` reemplazado por `logger.LogError`/`LogWarning`: el servidor de C# del IDE no ejecutaba el generador (fila 64).
+    - El 400 de `DomainException` es `ProblemDetails` con `detail`, sin `errors` por campo (forma aprobada en la fila 61; uniformarlo queda para otra actividad).
+    - Sin tests automáticos del handler (no hay tests de API, D-07).
+    - La base local había perdido la migración `AddCategories`; la aplicó el usuario.
+    - Sin aplicar: reescritura de legibilidad con `if (exception is DomainException)` propuesta al usuario, sin respuesta.
+  - **Commit:** `8740d6e` (bitácora fila 71); `DomainException.cs` (comentario de la fila 66) quedó fuera de ese commit.
 
 ### T-07 — Claves de errores de validación en camelCase
-- **Estado:** `PENDING` (plan aprobado, fila 56)
+- **Estado:** `APPROVED` (2026-12-01, bitácora fila 87)
 - **Objetivo:** que las claves de `errors` en los 400 sigan la convención camelCase del JSON (`name`, no `Name`). Cambia el contrato de errores de §3.
-- **Alcance (según D-13 = b):** convertir las claves en `ToModelState` del controller con la política de nombres JSON (camelCase); `ConfigureApiBehaviorOptions` con un `InvalidModelStateResponseFactory` que normaliza también las claves de los errores de binding de MVC (`$.isActive` → `isActive`). Con D-13 = a: solo el controller.
+- **Alcance vigente (D-16 = a, fila 83):** en `ToModelState` del controller, cada clave de FluentValidation pasa por `JsonNamingPolicy.CamelCase.ConvertName`; los errores de binding de MVC no se tocan. Se descarta `ValidationProblemResponseFactory`.
+- **Alcance original (D-13 = b, reemplazado):** convertir las claves en `ToModelState` del controller con la política de nombres JSON (camelCase); `ConfigureApiBehaviorOptions` con un `InvalidModelStateResponseFactory` que normaliza también las claves de los errores de binding de MVC (`$.isActive` → `isActive`). Con D-13 = a: solo el controller.
 - **Archivos previstos:** `src/api/Controllers/CategoriesController.cs`, `src/api/Program.cs` (solo con b); helper de conversión en `src/api/` si lo comparten ambos.
 - **Dependencias:** T-06
 - **Decisiones requeridas:** D-13
 - **Criterios de aceptación:**
-  - [ ] Los 400 de FluentValidation usan `errors.name`, `errors.description` y `errors.isActive`.
-  - [ ] (Con b) Un JSON mal formado o con tipo incorrecto responde 400 con claves camelCase sin el prefijo `$.`.
-  - [ ] Los 400 conservan `application/problem+json`, `type` y `traceId`.
+  - [x] Los 400 de FluentValidation usan `errors.name`, `errors.description` y `errors.isActive`.
+  - [x] (Con b) Un JSON mal formado o con tipo incorrecto responde 400 con claves camelCase sin el prefijo `$.`.
+  - [x] Los 400 conservan `application/problem+json`, `type` y `traceId`.
 - **Verificaciones requeridas:**
-  - [ ] `dotnet build Agora.slnx`
-  - [ ] `dotnet format Agora.slnx --verify-no-changes`
-  - [ ] `dotnet test Agora.slnx` (regresión)
-  - [ ] Prueba manual con `curl`: POST sin `name`, nombre > 100, PUT sin `isActive`, `isActive: "x"`, JSON mal formado
-  - [ ] Revisor genérico de `sdd-verificacion`
-- **Resultado:** —
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes`
+  - [x] `dotnet test Agora.slnx` (regresión)
+  - [x] Prueba manual con `curl`: POST sin `name`, nombre > 100, PUT sin `isActive`, `isActive: "x"`, JSON mal formado
+  - [x] Revisor genérico de `sdd-verificacion`
+- **Resultado:**
+  - **Segunda entrega (D-16, filas 83-86):** revertidos `ValidationProblemResponseFactory.cs` (borrado), `ConfigureApiBehaviorOptions` de `Program.cs` y `ToValidationProblem` del controller; `ToModelState` vuelve a la versión de T-05 con `JsonNamingPolicy.CamelCase.ConvertName(field)`. Archivo de la tarea: solo `src/api/Controllers/CategoriesController.cs` (+3/−1). Verificación: build 0/0, format exit 0, tests 55/55 + 1/1; HTTP: `POST {}` → `name`, descripción > 500 → `description`, `PUT {}` → `name` + `isActive`, todos `problem+json` con `type` y `traceId`; binding `isActive: "x"` → `$.isActive` (sin normalizar, como se decidió); 201/404/409/204 sin cambios (`PASS`). Sin revisor: cambio de una línea sobre código ya revisado en T-05. Datos de prueba borrados.
+  - **Primera entrega (reemplazada) — Hecho:** `ValidationProblemResponseFactory` (`src/api/Validation/`) arma todos los 400 de validación con `ProblemDetailsFactory` (conserva `type`, `title`, `status`, `traceId`) y normaliza las claves de `errors` con la política de nombres de `JsonOptions` de MVC (camelCase): `Name` → `name`, `$.isActive` → `isActive`, `$` (raíz) → `""`, `$[...]` → `[...]`; los segmentos con corchetes y comillas no se convierten; claves que coinciden tras normalizar se fusionan. Se registra como `InvalidModelStateResponseFactory` (errores de binding de MVC) y el controller la llama directamente para los errores de FluentValidation (`ToValidationProblem`, que reemplaza a `ToModelState`).
+  - **Archivos:**
+    - Creados: `src/api/Validation/ValidationProblemResponseFactory.cs`
+    - Modificados: `src/api/Controllers/CategoriesController.cs`, `src/api/Program.cs`
+  - **Verificaciones:**
+
+    | Criterio / verificación | Comprobación | Resultado |
+    |---|---|---|
+    | FluentValidation en camelCase | `POST {}` → `name`; nombre > 100 → `name`; descripción > 500 → `description`; `PUT {}` → `name`, `isActive` | `PASS` |
+    | Binding de MVC sin `$.` | `isActive: "x"` → `isActive`; JSON mal formado → `name`; `[]`, `"x"`, `123` → `""` (antes `$`); `{"A.B":` mal formado → `['A.B']`; `?isActive=abc` → `isActive` | `PASS` |
+    | `problem+json`, `type`, `traceId` | Todos los 400 anteriores: `application/problem+json`, con `type` y `traceId` | `PASS` |
+    | Sin regresión en 201/200/404/409 | POST 201, PUT 200, PUT nombre duplicado 409, id inexistente 404 | `PASS` |
+    | `dotnet build Agora.slnx` | exit 0; 0 advertencias, 0 errores | `PASS` |
+    | `dotnet format Agora.slnx --verify-no-changes` | exit 0 | `PASS` |
+    | `dotnet test Agora.slnx` | UnitTests 55/55, IntegrationTests 1/1 | `PASS` |
+    | Revisor genérico | 0 críticos; 2 menores introducidos (raíz `$` sin normalizar; nombres con punto en notación de corchetes partidos), corregidos y reverificados por HTTP | `PASS` |
+  - **Limitaciones / desvíos:**
+    - `ControllerBase.ValidationProblem()` no pasa por `InvalidModelStateResponseFactory` (verificado: seguía saliendo `Name`); el controller llama a la fábrica directamente. Un controller futuro que use `ValidationProblem(...)` se saltaría la normalización (advertido en el comentario de la fábrica).
+    - La respuesta declara solo `application/problem+json` (la de MVC añadía `application/problem+xml`); sin formateadores XML registrados, no cambia nada observable.
+    - Sin tocar (revisión de mensajes pendiente, fila 66): mensajes de binding de MVC en inglés y con nombres de tipos internos; clave `request` ("The request field is required.") en todo error de binding del cuerpo; clave `""` en errores de la raíz.
+    - Sin tests automáticos (no hay tests de API, D-07). Datos de prueba borrados.
+  - **Commit:** pendiente.
 
 ### T-08 — Campos obligatorios en el documento OpenAPI
-- **Estado:** `PENDING` (plan aprobado, fila 56)
+- **Estado:** `DESCOPED` (2026-12-01, bitácora fila 83: el usuario la descarta por sobreingeniería; cambios revertidos)
 - **Objetivo:** que `/openapi/v1.json` declare obligatorios `name` (POST y PUT) e `isActive` (PUT), como define §3, sin cambiar quién valida en runtime.
 - **Alcance (según D-14 = a):** atributo marcador en `CreateCategoryRequest.Name`, `UpdateCategoryRequest.Name` y `UpdateCategoryRequest.IsActive`, y un transformador de esquema registrado en `AddOpenApi` que añade esas propiedades a `required` y quita `null` de su tipo.
 - **Archivos previstos:** `src/api/Contracts/Categories/CreateCategoryRequest.cs`, `UpdateCategoryRequest.cs`, `src/api/Program.cs`, transformador y atributo en `src/api/OpenApi/` (nuevos).
@@ -425,22 +474,42 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 - **Resultado:** —
 
 ### T-09 — Concurrencia en Update y Delete
-- **Estado:** `PENDING` (plan aprobado, fila 56)
+- **Estado:** `READY_FOR_REVIEW` (2026-12-01, bitácora fila 92)
 - **Objetivo:** que una categoría borrada por otra petición entre la lectura y el guardado responda 404 y no 500 (riesgo del revisor de T-04, §7).
 - **Alcance (según D-15 = a):** excepción de dominio nueva en `domain/Categories/` (como `CategoryNameConflictException`); `CategoryRepository.SaveChangesAsync` traduce `DbUpdateConcurrencyException` a esa excepción; `UpdateCategoryUseCase` y `DeleteCategoryUseCase` la capturan y devuelven `CategoryErrors.NotFound(id)`; tests unitarios de ambos casos de uso. Con D-15 = b o c: replanificar (b exige migración, zona sensible).
 - **Archivos previstos:** `src/domain/Categories/<excepción>.cs` (nuevo), `src/infrastructure/Persistence/Repositories/CategoryRepository.cs`, `src/application/Categories/UseCases/UpdateCategoryUseCase.cs`, `DeleteCategoryUseCase.cs`, `tests/UnitTests/Application/{UpdateCategoryUseCaseTests,DeleteCategoryUseCaseTests,FakeCategoryRepository}.cs`.
-- **Dependencias:** T-08
+- **Dependencias:** T-07 (T-08 descartada)
 - **Decisiones requeridas:** D-15
 - **Criterios de aceptación:**
-  - [ ] Si el guardado lanza la excepción de concurrencia, Update y Delete devuelven NotFound (tests unitarios).
-  - [ ] Prueba manual contra MySQL: DELETE simultáneos del mismo id → un 204 y el resto 404, sin 500.
+  - [x] Si el guardado lanza la excepción de concurrencia, Update y Delete devuelven NotFound (tests unitarios).
+  - [x] Prueba manual contra MySQL: DELETE simultáneos del mismo id → un 204 y el resto 404, sin 500.
 - **Verificaciones requeridas:**
-  - [ ] `dotnet build Agora.slnx`
-  - [ ] `dotnet format Agora.slnx --verify-no-changes`
-  - [ ] `dotnet test Agora.slnx`
-  - [ ] Prueba manual de concurrencia con `curl` en paralelo
-  - [ ] Revisor genérico de `sdd-verificacion`
-- **Resultado:** —
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes`
+  - [x] `dotnet test Agora.slnx`
+  - [x] Prueba manual de concurrencia con `curl` en paralelo
+  - [x] Revisor genérico de `sdd-verificacion`
+- **Resultado:**
+  - **Hecho:** `CategoryNotFoundException` en `domain/Categories/` (mismo patrón que `CategoryNameConflictException`), documentada en `ICategoryRepository.SaveChangesAsync`; `CategoryRepository.SaveChangesAsync` traduce `DbUpdateConcurrencyException` a esa excepción (catch antes del de `DbUpdateException`); `UpdateCategoryUseCase` y `DeleteCategoryUseCase` la capturan y devuelven `CategoryErrors.NotFound(id)`; `FakeCategoryRepository.ThrowNotFoundOnSave` y un test por caso de uso.
+  - **Archivos:**
+    - Creados: `src/domain/Categories/CategoryNotFoundException.cs`
+    - Modificados: `src/domain/Categories/ICategoryRepository.cs`, `src/infrastructure/Persistence/Repositories/CategoryRepository.cs`, `src/application/Categories/UseCases/UpdateCategoryUseCase.cs`, `src/application/Categories/UseCases/DeleteCategoryUseCase.cs`, `tests/UnitTests/Application/FakeCategoryRepository.cs`, `tests/UnitTests/Application/UpdateCategoryUseCaseTests.cs`, `tests/UnitTests/Application/DeleteCategoryUseCaseTests.cs`
+  - **Verificaciones:**
+
+    | Criterio / verificación | Comprobación | Resultado |
+    |---|---|---|
+    | Update/Delete → NotFound si la categoría desaparece al guardar | Tests `CategoryDeletedBeforeSave_ReturnsNotFound` (Update y Delete) | `PASS` |
+    | Traducción real en el repositorio | Arnés temporal en el scratchpad (no queda en el repo) contra MySQL con dos `DbContext`: ambos leen, uno borra, el otro guarda `Remove`/`Update` → `CategoryNotFoundException` (inner `DbUpdateConcurrencyException`) en los dos casos | `PASS` |
+    | DELETE simultáneos sin 500 | HTTP contra MySQL: 5 rondas de 20 DELETE simultáneos → 1×204 + 19×404; 3 rondas de 10 PUT + 10 DELETE simultáneos → sin 500; 0 líneas de 500 en el log. La carrera no se abrió por HTTP (0 `DbUpdateConcurrencyException` en el log): ese camino lo cubre el arnés | `PASS` |
+    | `dotnet build Agora.slnx` | exit 0; 0 advertencias, 0 errores | `PASS` |
+    | `dotnet format Agora.slnx --verify-no-changes` | exit 0 | `PASS` |
+    | `dotnet test Agora.slnx` | UnitTests 57/57 (55 + 2 nuevos), IntegrationTests 1/1 | `PASS` |
+    | Revisor genérico | 0 críticos, 0 menores; 1 observación informativa (ver abajo) | `PASS` |
+  - **Limitaciones / desvíos:**
+    - Dos PUT simultáneos sobre la misma categoría: gana el último, sin aviso (fuera de D-15 = a).
+    - (Revisor) La traducción asume que MySqlConnector cuenta filas encontradas (por defecto). Si se añadiera `UseAffectedRows=true` a la cadena de conexión, un PUT sin cambios podría dar un 404 falso.
+    - Datos de prueba borrados (`Categories` vacía).
+  - **Commit:** pendiente.
 
 ## 7. Impacto y riesgos
 
@@ -462,7 +531,8 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
   - `src/api/api.http:3` todavía apunta a `/weatherforecast/`, que no existe. T-05 solo añade peticiones; borrar esa línea requiere tu confirmación.
   - `tests/*/UnitTest1.cs` son tests vacíos de plantilla.
   - (Revisor T-06) `WebApplication` inserta `UseRouting` implícito antes de `UseExceptionHandler()`: una excepción del propio enrutamiento (p. ej. `AmbiguousMatchException` por rutas mal configuradas) no pasaría por el handler. Se resolvería con `app.UseRouting()` explícito después de `UseStatusCodePages()`.
-  - (Revisor T-06) `src/domain/Common/DomainException.cs` no documenta que su mensaje se muestra al cliente (lo expone el 400 de `GlobalExceptionHandler`); convendría indicarlo en su `<summary>`.
+  - (Revisor T-06, otra actividad por pedido del usuario, fila 66) El 400 por `DomainException` es `ProblemDetails` con `detail` y sin `errors`, a diferencia de los demás 400 (`ValidationProblemDetails`).
+  - (Usuario, fila 66) Revisar los mensajes de error del dominio y de la API más adelante. Detectado en T-07: los errores de binding de MVC salen en inglés y exponen nombres de tipos (`api.Contracts.Categories.UpdateCategoryRequest`); todo error de binding del cuerpo añade `request: ["The request field is required."]`; los errores en la raíz del JSON usan la clave `""`.
   - (T-06) La base local perdió la migración `AddCategories` (solo `InitialCreate` en `__EFMigrationsHistory`), aunque en T-02 se aplicó (fila 18).
 
 ## 8. Bitácora
@@ -534,6 +604,33 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 | 63 | 2026-12-01 | T-06 | `VERIFICATION` | Parcial, tras la fila 62. `dotnet build` → 0/0 (`PASS`) · `dotnet format --verify-no-changes` → exit 0 (`PASS`) · `dotnet test` → 55/55 + 1/1 (`PASS`) · arnés temporal en el scratchpad (no queda en el repo) que invoca `GlobalExceptionHandler` directamente: `DomainException` → 400 `problem+json` con `detail`, log `Warning`; `InvalidOperationException("secreto interno")` → 500 sin el mensaje, log `Error`; `DomainException` con `Accept: text/html` → 400 sin cuerpo, manejada (`PASS`) · HTTP: 500/404/405/400 `problem+json`, `/health` 200, log una vez (`PASS`) · flujo de `api.http` → sigue `NOT_RUN` (migración sin aplicar en la base local) · revisor sobre el handler final → pendiente, junto con el flujo de `api.http`. | — | ver fila | Agente | — |
 | 64 | 2026-12-01 | T-06 | `SCOPE_CHANGE` | Menor. El usuario reporta errores en el IDE (CS8795/CS9113): su servidor de C# no ejecuta el generador de `[LoggerMessage]` (`dotnet build --no-incremental` → 0/0). Se reemplaza por `logger.LogError`/`LogWarning` directos; la clase deja de ser `partial`. Mismo comportamiento; el IDE queda sin diagnósticos. | `src/api/ExceptionHandling/GlobalExceptionHandler.cs` | — | Usuario, Agente | — |
 | 65 | 2026-12-01 | T-06 | `VERIFICATION` | Final. Usuario: "ya apliqué la migración" (`__EFMigrationsHistory`: `InitialCreate`, `AddCategories`). `dotnet build` → 0/0 (`PASS`) · `dotnet format --verify-no-changes` → exit 0 (`PASS`) · `dotnet test` → 55/55 + 1/1 (`PASS`) · flujo de `api.http` contra MySQL: POST 201, duplicado `LÍBROS` 409, sin `name` 400, lista/filtro 200, GET 200, PUT 200, PUT sin `isActive` 400, id inexistente GET/PUT 404, DELETE 204, DELETE repetido 404, lista final `[]` (`PASS`) · 500 `problem+json` con MySQL detenido, log una vez (`PASS`) · 404 de ruta y 405 `problem+json`, `/health` 200 (`PASS`) · arnés temporal: `DomainException` → 400 con `detail`, otra → 500 sin mensaje, `text/html` → sin cuerpo y manejada (`PASS`) · revisor (segunda pasada) → 0 críticos; 2 menores: el 400 de `DomainException` no trae `errors` (forma aprobada en la fila 61; hoy inalcanzable por HTTP) y `DomainException` no documenta que su mensaje llega al cliente (preexistente, fuera de alcance) (`PASS`). Datos de prueba borrados. | — | ver fila | Agente | — |
+| 66 | 2026-12-01 | T-06 | `SCOPE_CHANGE` | Menor, pedido por el usuario: "lo de la nota 1 en otra actividad; lo de la nota dos agreguemos el comentario y luego miramos los mensajes". `<remarks>` en `DomainException`: el mensaje se muestra al cliente, sin datos internos. Nota 1 (400 de dominio sin `errors`) → fuera de alcance, otra actividad. Revisión de los mensajes del dominio → pendiente, a pedido del usuario. | `src/domain/Common/DomainException.cs` | — | Usuario, Agente | — |
+| 67 | 2026-12-01 | T-06 | `VERIFICATION` | Tras la fila 66: `dotnet build` → 0/0 (`PASS`) · `dotnet format --verify-no-changes` → exit 0 (`PASS`) · `dotnet test` → 55/55 + 1/1 (`PASS`). Solo comentario: sin prueba manual ni revisor adicionales. | — | ver fila | Agente | — |
+| 68 | 2026-12-01 | T-06 | `IMPLEMENTATION` | Resumen de la tarea en el Resultado de T-06 (filas 58, 62, 64, 66). | ver Resultado de T-06 | — | Agente | — |
+| 69 | 2026-12-01 | T-06 | `READY_FOR_REVIEW` | T-06 entregada para revisión. `git log` muestra `8740d6e` ("feat(api): implementar manejo global de excepciones con ProblemDetails": contexto, `GlobalExceptionHandler.cs`, `Program.cs`), hecho por el usuario antes de la entrega; se registrará como `COMMIT` cuando el usuario lo confirme. `DomainException.cs` sin commit. | `docs/contexts/CAT-001-context.md` | — | Agente | — |
+| 70 | 2026-12-01 | T-06 | `TASK_APPROVED` | Usuario: "apruebo T-06". T-06 → `APPROVED`. | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 71 | 2026-12-01 | T-06 | `COMMIT` | Usuario: "el commit 8740d6e es de T-06". `8740d6e` (2026-12-01): "feat(api): implementar manejo global de excepciones con ProblemDetails" — contexto, `GlobalExceptionHandler.cs`, `Program.cs` (3 archivos, +186/−8). Sin commit todavía: `src/domain/Common/DomainException.cs` (comentario, fila 66) y las filas 66 en adelante del contexto. | `git show --stat 8740d6e` | — | Usuario | `8740d6e` |
+| 72 | 2026-12-01 | T-07 | `TASK_AUTHORIZED` | Usuario: "vamos con T-07". Comprobaciones previas OK (T-06 `APPROVED`, D-13 `APPROVED`, ninguna otra tarea abierta). T-07 → `IN_PROGRESS`. | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 73 | 2026-12-01 | T-07 | `IMPLEMENTATION` | `ValidationProblemResponseFactory` + `InvalidModelStateResponseFactory` en `Program.cs`; el controller envía los errores de FluentValidation por la misma fábrica. Primer intento con `ControllerBase.ValidationProblem()` descartado: no pasa por `InvalidModelStateResponseFactory` (verificado por HTTP). | `src/api/Validation/ValidationProblemResponseFactory.cs` (nuevo), `src/api/Controllers/CategoriesController.cs`, `src/api/Program.cs` | — | Agente | — |
+| 74 | 2026-12-01 | T-07 | `VERIFICATION` | `dotnet build` → 0/0 (`PASS`) · `dotnet format --verify-no-changes` → exit 0 (`PASS`) · `dotnet test` → 55/55 + 1/1 (`PASS`) · HTTP contra MySQL: claves `name`/`description`/`isActive` en FluentValidation y binding, sin `$.`; `problem+json` con `type` y `traceId`; 201/200/404/409 sin cambios (`PASS`) · revisor → 0 críticos, 2 menores introducidos. | — | ver Resultado de T-07 | Agente | — |
+| 75 | 2026-12-01 | T-07 | `IMPLEMENTATION` | Corrección de los 2 menores del revisor (reproducidos por HTTP: `[]` → clave `$`; `{"A.B":` → `$['A.b']`): raíz `$` → `""`, `$[...]` → `[...]`, segmentos con `['` sin convertir. | `src/api/Validation/ValidationProblemResponseFactory.cs` | — | Agente | — |
+| 76 | 2026-12-01 | T-07 | `VERIFICATION` | Tras la fila 75: build 0/0, format exit 0, tests 55/55 + 1/1 (`PASS`) · HTTP: `[]`/`"x"`/cuerpo vacío → `""`; `{"A.B":` → `['A.B']`; resto de casos de la fila 74 sin cambios (`PASS`). Datos de prueba borrados. | — | ver Resultado de T-07 | Agente | — |
+| 77 | 2026-12-01 | T-07 | `READY_FOR_REVIEW` | T-07 entregada para revisión. Sin commit todavía: `DomainException.cs` (T-06, fila 66) y los archivos de T-07. | `docs/contexts/CAT-001-context.md` | — | Agente | — |
+| 78 | 2026-12-01 | T-07 | `TASK_APPROVED` | Usuario: "apruebo T-07". T-07 → `APPROVED`. Commit de T-07 pendiente (archivos sin commit en el working tree, junto con `DomainException.cs` de T-06). | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 79 | 2026-12-01 | T-08 | `TASK_AUTHORIZED` | Usuario: "vamos con T-08". Comprobaciones previas OK (T-07 `APPROVED`, D-14 `APPROVED`, ninguna otra tarea abierta). Aviso al usuario: T-08 también toca `src/api/Program.cs`, que tiene cambios de T-07 sin commit. T-08 → `IN_PROGRESS`. | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 80 | 2026-12-01 | T-08 | `IMPLEMENTATION` | `OpenApiRequiredAttribute` + `RequiredPropertiesSchemaTransformer` (`src/api/OpenApi/`), registro en `Program.cs`; `Description = null` (y `IsActive = null` en Update) en los requests. Hallazgo: antes del cambio .NET 10 marcaba `required` todos los parámetros del record (también `description`) y `name`/`isActive` como `["null", …]`. | `src/api/OpenApi/*` (nuevos), `src/api/Contracts/Categories/*.cs`, `src/api/Program.cs` | — | Agente | — |
+| 81 | 2026-12-01 | T-08 | `VERIFICATION` | build 0/0, format exit 0, tests 55/55 + 1/1 (`PASS`) · `/openapi/v1.json`: `required` = `[name]` / `[name, isActive]`, sin `null` en ellos, resto del documento idéntico (`PASS`) · ejecución sin cambios (`PASS`) · revisor → 0 críticos, menores de documentación aplicados. | — | ver fila | Agente | — |
+| 82 | 2026-12-01 | T-06 a T-09 | `SCOPE_CHANGE` | Significativo. Usuario: "le estás agregando mucha sobreingeniería para un sistema POS, esto no es necesario para el alcance de este proyecto al menos actualmente; no hay que hacer patrones de validaciones, transformación de schemas de OpenAPI o validadores, eso te lo inventas". T-08 detenida → `BLOCKED`; sin revertir nada hasta que el usuario confirme qué se descarta (T-08 y quizá T-07, `ValidationProblemResponseFactory`). | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 83 | 2026-12-01 | T-07, T-08, T-09 | `SCOPE_CHANGE` | Respuesta a la fila 82. Usuario: "descarta T-08, T-07 opción b, T-09 simple". T-08 → `DESCOPED`; D-14 → `REJECTED`. T-07 (`APPROVED`) se reabre para reducirla: D-13 → `SUPERSEDED` por D-16 = a (solo claves de FluentValidation en camelCase en el controller). T-09 sigue `PENDING` con el alcance simple de D-15 = a. | `docs/contexts/CAT-001-context.md` §2, §5, §6 | — | Usuario | — |
+| 84 | 2026-12-01 | T-07 | `CHANGES_REQUESTED` | T-07 `APPROVED` → `CHANGES_REQUESTED` por D-16 (fila 83); autorización para corregirla incluida en la orden del usuario. | — | — | Usuario | — |
+| 85 | 2026-12-01 | T-07, T-08 | `IMPLEMENTATION` | Revertidos con confirmación del usuario (lista exacta presentada antes): `git checkout -- src/api/Program.cs src/api/Controllers/CategoriesController.cs src/api/Contracts/Categories/CreateCategoryRequest.cs src/api/Contracts/Categories/UpdateCategoryRequest.cs`; `rm -r src/api/OpenApi src/api/Validation` (archivos sin commit de T-07/T-08). `Program.cs` queda igual que en `8740d6e`. T-07 mínima: `JsonNamingPolicy.CamelCase.ConvertName(field)` en `ToModelState`. | `src/api/Controllers/CategoriesController.cs` | — | Agente | — |
+| 86 | 2026-12-01 | T-07 | `READY_FOR_REVIEW` | Segunda entrega de T-07 (verificación en el Resultado). Sin commit: `CategoriesController.cs` (T-07) y `DomainException.cs` (T-06, fila 66). | `docs/contexts/CAT-001-context.md` | build 0/0 · format 0 · tests 55/55 + 1/1 · HTTP `PASS` | Agente | — |
+| 87 | 2026-12-01 | T-07 | `TASK_APPROVED` | Usuario: "apruebo T-07" (segunda entrega, D-16). T-07 → `APPROVED`. Commit pendiente (`CategoriesController.cs` sin commit). | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 88 | 2026-12-01 | T-09 | `TASK_AUTHORIZED` | Usuario: "vamos con T-09". Comprobaciones previas OK (T-07 `APPROVED`, T-08 `DESCOPED`, D-15 `APPROVED`, ninguna otra tarea abierta). T-09 → `IN_PROGRESS`. | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 89 | 2026-12-01 | T-09 | `IMPLEMENTATION` | `CategoryNotFoundException` (domain), traducción de `DbUpdateConcurrencyException` en `CategoryRepository`, catch en Update/Delete → NotFound, 2 tests. | ver Resultado de T-09 | — | Agente | — |
+| 90 | 2026-12-01 | T-09 | `VERIFICATION` | build 0/0 · format exit 0 · tests 57/57 + 1/1 · HTTP: DELETE simultáneos 1×204 + 19×404 (×5), PUT+DELETE simultáneos sin 500 · arnés con dos `DbContext` contra MySQL → `CategoryNotFoundException` en Remove y Update (`PASS`). | — | ver Resultado de T-09 | Agente | — |
+| 91 | 2026-12-01 | T-09 | `VERIFICATION` | Revisor genérico → 0 críticos, 0 menores; observación sobre `UseAffectedRows` anotada en Limitaciones (`PASS`). | — | — | Agente | — |
+| 92 | 2026-12-01 | T-09 | `READY_FOR_REVIEW` | T-09 entregada para revisión. Sin commit: archivos de T-09, `CategoriesController.cs` (T-07), `DomainException.cs` (T-06) y el contexto. | `docs/contexts/CAT-001-context.md` | — | Agente | — |
 
 ## 9. Cierre
 
@@ -555,3 +652,4 @@ El contexto pasa a `COMPLETED` solo si se cumplen todas las condiciones:
 | `6303970` | T-02 |
 | `0d2c8aa` | T-03 |
 | `a8bb07e` | T-04, T-05 |
+| `8740d6e` | T-06 |

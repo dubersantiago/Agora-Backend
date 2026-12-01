@@ -43,6 +43,11 @@ public sealed class CategoryRepository(AgoraDbContext context) : ICategoryReposi
         {
             await context.SaveChangesAsync(cancellationToken);
         }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            // Sin tokens de concurrencia, EF solo la lanza cuando el UPDATE/DELETE no afecta filas: la fila ya no existe.
+            throw new CategoryNotFoundException("La categoría ya no existe.", exception);
+        }
         catch (DbUpdateException exception)
             when (exception.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry })
         {

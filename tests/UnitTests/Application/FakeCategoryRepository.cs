@@ -18,6 +18,9 @@ internal sealed class FakeCategoryRepository : ICategoryRepository
     /// <summary>Si es verdadero, el próximo guardado simula la violación del índice único.</summary>
     public bool ThrowConflictOnSave { get; set; }
 
+    /// <summary>Si es verdadero, el próximo guardado simula que otra petición eliminó la categoría.</summary>
+    public bool ThrowNotFoundOnSave { get; set; }
+
     public IReadOnlyList<Category> Stored => _categories;
 
     public void Seed(params Category[] categories) => _categories.AddRange(categories);
@@ -69,6 +72,11 @@ internal sealed class FakeCategoryRepository : ICategoryRepository
         if (ThrowConflictOnSave)
         {
             throw new CategoryNameConflictException("Nombre duplicado (simulado).");
+        }
+
+        if (ThrowNotFoundOnSave)
+        {
+            throw new CategoryNotFoundException("Categoría eliminada (simulado).");
         }
 
         return Task.CompletedTask;

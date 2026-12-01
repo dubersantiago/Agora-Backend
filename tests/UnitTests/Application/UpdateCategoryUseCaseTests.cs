@@ -89,6 +89,19 @@ public class UpdateCategoryUseCaseTests
     }
 
     [Fact]
+    public async Task CategoryDeletedBeforeSave_ReturnsNotFound()
+    {
+        var category = Category.Create("Libros", null);
+        _repository.Seed(category);
+        _repository.ThrowNotFoundOnSave = true;
+
+        var result = await _useCase.ExecuteAsync(new UpdateCategoryCommand(category.Id, "Música", null, true));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.NotFound, result.Error!.Type);
+    }
+
+    [Fact]
     public async Task MissingCategory_ReturnsNotFound()
     {
         var result = await _useCase.ExecuteAsync(new UpdateCategoryCommand(Guid.NewGuid(), "Libros", null, true));

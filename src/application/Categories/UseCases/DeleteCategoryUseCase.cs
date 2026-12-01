@@ -14,7 +14,16 @@ public sealed class DeleteCategoryUseCase(ICategoryRepository repository)
         }
 
         repository.Remove(category);
-        await repository.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await repository.SaveChangesAsync(cancellationToken);
+        }
+        catch (CategoryNotFoundException)
+        {
+            // Otra petición la eliminó entre la lectura y el guardado.
+            return CategoryErrors.NotFound(id);
+        }
 
         return Result.Success();
     }

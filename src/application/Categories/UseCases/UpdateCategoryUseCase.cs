@@ -52,6 +52,11 @@ public sealed class UpdateCategoryUseCase(
             // Otra petición guardó el mismo nombre entre la comprobación y el guardado.
             return CategoryErrors.DuplicateName();
         }
+        catch (CategoryNotFoundException)
+        {
+            // Otra petición la eliminó entre la lectura y el guardado.
+            return CategoryErrors.NotFound(command.Id);
+        }
 
         return CategoryResponse.FromEntity(category);
     }

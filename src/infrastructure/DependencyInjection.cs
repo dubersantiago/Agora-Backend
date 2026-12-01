@@ -3,6 +3,7 @@ using domain.Categories;
 using infrastructure.Identity;
 using infrastructure.Persistence;
 using infrastructure.Persistence.Repositories;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,10 +35,12 @@ public static class DependencyInjection
                 options.User.AllowedUserNameCharacters = string.Empty;
                 options.Lockout.AllowedForNewUsers = false;
             })
+            .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<AgoraDbContext>()
             .AddErrorDescriber<SpanishIdentityErrorDescriber>();
 
         services.AddScoped<IUserAccounts, UserAccounts>();
+        services.AddScoped<AdminSeeder>();
 
         // Se lee aquí para que la app falle al iniciar si faltan las variables JWT_* (igual que las MYSQL_*).
         services.AddSingleton(JwtSettings.FromConfiguration(configuration));

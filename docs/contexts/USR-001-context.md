@@ -4,15 +4,15 @@
 
 - **ID:** USR-001
 - **Modo:** normal (Identity/JWT, cambio de modelo en `AgoraDbContext` y migración: áreas siempre en modo normal)
-- **Estado del contexto:** `IN_PROGRESS`
+- **Estado del contexto:** `COMPLETED`
 - **Spec / brief:** sin spec — descripción del usuario (2026-12-01): "Usuarios con Identity para hacer el login, el register de un usuario y configurar Scalar para usar el token en las peticiones"
 - **Área:** `src/domain`, `src/application`, `src/infrastructure` (incl. `Persistence/Migrations`), `src/api`, `tests/UnitTests`
 - **Rama de trabajo:** `development`
 - **Creado:** 2026-12-01
 - **Última actualización:** 2026-12-01
 - **Plan aprobado por el usuario:** sí (2026-12-01, bitácora fila 3)
-- **Tarea activa:** T-05
-- **Autorización de ejecución vigente:** T-05 (2026-12-01, bitácora fila 41)
+- **Tarea activa:** ninguna
+- **Autorización de ejecución vigente:** ninguna
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 ### Estados
@@ -236,10 +236,10 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
     - Datos de prueba creados en tu base local: usuarios `t04-1796150325@agora.test` y `o'josé-1796150325@agora.test` (contraseña `Clave#123`). La categoría de prueba se borró.
     - Con email inválido y contraseña débil a la vez, el 400 solo lista el email: la política de contraseña la aplica Identity, después de la validación de `application` (diseño de T-02).
     - `WWW-Authenticate` incluye el motivo del rechazo (`error_description`), comportamiento por defecto de JwtBearer.
-  - **Commit:** pendiente
+  - **Commit:** `d3efd56` (bitácora fila 46)
 
 ### T-05 — Bearer en OpenAPI y Scalar
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-01, bitácora fila 45)
 - **Objetivo:** poder pegar el token en Scalar y que viaje en las peticiones protegidas.
 - **Alcance:** transformador en `AddOpenApi` que declara el esquema `Bearer` (http, `bearer`, formato JWT) y lo exige en las operaciones con `[Authorize]`; `MapScalarApiReference` con Bearer como esquema preferido. API exacta de Microsoft.OpenApi 2.x y Scalar 3.4.0 a confirmar contra los paquetes instalados.
 - **Archivos previstos:** `src/api/Program.cs` (o `src/api/OpenApi/BearerSecuritySchemeTransformer.cs` si el transformador crece)
@@ -271,7 +271,7 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
     - El transformador va en `src/api/OpenApi/` (opción prevista en el plan).
     - Detecta la protección por atributos (`[Authorize]`/`[AllowAnonymous]`). Si más adelante se protege con `RequireAuthorization()` o una `FallbackPolicy` (D-05 c, hoy descartada), habrá que ajustarlo (nota del revisor).
     - Scalar no recuerda el token al recargar la página (no se activó `EnablePersistentAuthentication`, fuera del alcance).
-  - **Commit:** pendiente
+  - **Commit:** `aad4a5a` (bitácora fila 47)
 
 ## 7. Impacto y riesgos
 
@@ -338,16 +338,21 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 | 42 | 2026-12-01 | T-05 | `IMPLEMENTATION` | `BearerSecuritySchemeTransformer` (documento + operación) y Bearer preferido en Scalar | `src/api/OpenApi/BearerSecuritySchemeTransformer.cs`, `src/api/Program.cs` | — | Agente | — |
 | 43 | 2026-12-01 | T-05 | `VERIFICATION` | build `PASS` (0/0); format `PASS`; suite 88/88 + 1/1; `/openapi/v1.json` `PASS`; Scalar en navegador: con token 200, sin token 401 `PASS`; revisor sin hallazgos; prueba manual del usuario `NOT_RUN` (opcional) | `dotnet build Agora.slnx`; `dotnet format Agora.slnx --verify-no-changes`; `dotnet test Agora.slnx`; `curl /openapi/v1.json`; `playwright-cli` | ver Resultado T-05 | Agente | — |
 | 44 | 2026-12-01 | T-05 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
+| 45 | 2026-12-01 | T-05 | `TASK_APPROVED` | "apruebo T-05, cierra USR-001". La prueba manual del usuario en `/scalar` quedó `NOT_RUN` (declarada como opcional y cubierta con navegador automatizado al entregar) | — | — | Usuario | — |
+| 46 | 2026-12-01 | T-04 | `COMMIT` | Commit de T-04 detectado en `git log` | `d3efd56` — 12 archivos, +277/−47 | — | Usuario | `d3efd56` |
+| 47 | 2026-12-01 | T-05 | `COMMIT` | Commit de T-05 detectado en `git log` | `aad4a5a` — 3 archivos, +90/−12 | — | Usuario | `aad4a5a` |
+| 48 | 2026-12-01 | — | `VERIFICATION` | Verificación global de cierre: build 0 advertencias / 0 errores; UnitTests 88/88, IntegrationTests 1/1 | `dotnet build Agora.slnx && dotnet test Agora.slnx` | `PASS` | Agente | — |
+| 49 | 2026-12-01 | — | `CLOSURE` | El usuario pide cerrar; T-01 a T-05 `APPROVED`, sin decisiones `PENDING` ni `CHANGES_REQUESTED`, verificación global `PASS`; contexto → `COMPLETED` | — | — | Usuario + Agente | — |
 
 ## 9. Cierre
 
 El contexto pasa a `COMPLETED` solo si se cumplen todas las condiciones:
 
-- [ ] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario.
-- [ ] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`.
-- [ ] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx`
-- [ ] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora.
-- [ ] La bitácora está al día.
+- [x] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario.
+- [x] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`.
+- [x] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx` → `PASS` (0/0; 88/88 + 1/1; fila 48)
+- [x] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora (no hubo).
+- [x] La bitácora está al día.
 
 **Excepciones aceptadas:** ninguna
 
@@ -358,3 +363,7 @@ El contexto pasa a `COMPLETED` solo si se cumplen todas las condiciones:
 | `6cc74c0` | T-01 |
 | `ea21444` | T-02 |
 | `ae3a02f` | T-03 |
+| `d3efd56` | T-04 |
+| `aad4a5a` | T-05 |
+
+**Resumen final:** usuarios con ASP.NET Core Identity (tablas `AspNet*` en MySQL), registro público y login por email que emite un JWT HS256 de 60 min, validado por JwtBearer; `GET /api/auth/me` es el único endpoint protegido (categorías siguen abiertas) y Scalar envía el token Bearer. Pendiente fuera de alcance: refresh tokens, roles/permisos, proteger categorías, y la petición `/weatherforecast/` sobrante en `api.http`.

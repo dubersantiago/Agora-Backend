@@ -56,6 +56,12 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+// Crea el rol Admin y el usuario admin de ADMIN_* si faltan (idempotente). dotnet ef no llega hasta aquí.
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    await scope.ServiceProvider.GetRequiredService<AdminSeeder>().SeedAsync();
+}
+
 // Excepciones no controladas (GlobalExceptionHandler) y respuestas de error sin cuerpo (404 de ruta, 405)
 // responden con ProblemDetails (D-12).
 app.UseExceptionHandler();

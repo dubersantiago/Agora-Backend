@@ -11,8 +11,8 @@
 - **Creado:** 2026-12-01
 - **Última actualización:** 2026-12-01
 - **Plan aprobado por el usuario:** sí (2026-12-01, bitácora fila 3)
-- **Tarea activa:** T-04
-- **Autorización de ejecución vigente:** T-04 (2026-12-01, bitácora fila 33)
+- **Tarea activa:** T-05
+- **Autorización de ejecución vigente:** T-05 (2026-12-01, bitácora fila 41)
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 ### Estados
@@ -200,7 +200,7 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
   - **Commit:** `ae3a02f` (bitácora fila 32)
 
 ### T-04 — Autenticación JWT en la API y `AuthController`
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-01, bitácora fila 40)
 - **Objetivo:** exponer registro y login por HTTP y validar el token.
 - **Alcance:** paquete `Microsoft.AspNetCore.Authentication.JwtBearer` en `api`; `AddAuthentication().AddJwtBearer(...)` con los mismos `JWT_*`, `AddAuthorization`, `UseAuthentication`/`UseAuthorization` en `Program.cs`; requests `RegisterRequest`/`LoginRequest` en `src/api/Contracts/Auth/`; `AuthController` (`/api/auth/register` → 201, `/api/auth/login` → 200, protegidos según D-05); 401 como ProblemDetails; extraer la traducción `Error` → ProblemDetails de `CategoriesController` a un helper compartido en `src/api` para no duplicarla (sin cambio de comportamiento en categorías); peticiones de ejemplo en `api.http`.
 - **Archivos previstos:** `src/api/api.csproj`, `src/api/Program.cs`, `src/api/Contracts/Auth/*`, `src/api/Controllers/AuthController.cs`, `src/api/Controllers/CategoriesController.cs`, `src/api/<helper de errores>.cs`, `src/api/api.http`
@@ -239,22 +239,39 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
   - **Commit:** pendiente
 
 ### T-05 — Bearer en OpenAPI y Scalar
-- **Estado:** `PENDING`
+- **Estado:** `READY_FOR_REVIEW`
 - **Objetivo:** poder pegar el token en Scalar y que viaje en las peticiones protegidas.
 - **Alcance:** transformador en `AddOpenApi` que declara el esquema `Bearer` (http, `bearer`, formato JWT) y lo exige en las operaciones con `[Authorize]`; `MapScalarApiReference` con Bearer como esquema preferido. API exacta de Microsoft.OpenApi 2.x y Scalar 3.4.0 a confirmar contra los paquetes instalados.
 - **Archivos previstos:** `src/api/Program.cs` (o `src/api/OpenApi/BearerSecuritySchemeTransformer.cs` si el transformador crece)
 - **Dependencias:** T-04
 - **Decisiones requeridas:** D-05
 - **Criterios de aceptación:**
-  - [ ] `/openapi/v1.json` incluye `components.securitySchemes.Bearer` y `security` solo en las operaciones protegidas.
-  - [ ] En `/scalar` se puede ingresar el token y la llamada al endpoint protegido responde 200; sin token, 401.
+  - [x] `/openapi/v1.json` incluye `components.securitySchemes.Bearer` y `security` solo en las operaciones protegidas.
+  - [x] En `/scalar` se puede ingresar el token y la llamada al endpoint protegido responde 200; sin token, 401.
 - **Verificaciones requeridas:**
-  - [ ] `dotnet build Agora.slnx`
-  - [ ] `dotnet format Agora.slnx --verify-no-changes`
-  - [ ] `dotnet test Agora.slnx`
-  - [ ] `curl /openapi/v1.json` y revisar el esquema
-  - [ ] Manual (usuario): login en `/scalar`, pegar token, llamar al endpoint protegido
-- **Resultado:** pendiente.
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes`
+  - [x] `dotnet test Agora.slnx`
+  - [x] `curl /openapi/v1.json` y revisar el esquema
+  - [ ] Manual (usuario): login en `/scalar`, pegar token, llamar al endpoint protegido — `NOT_RUN` por el usuario; el agente lo hizo con un navegador automatizado (Playwright), ver Resultado
+- **Resultado:**
+  - **Hecho:** `BearerSecuritySchemeTransformer` (documento + operación): agrega `components.securitySchemes.Bearer` (`http`, `bearer`, `JWT`, con descripción) y `security: [{ Bearer: [] }]` solo en operaciones con `IAuthorizeData` y sin `IAllowAnonymous`. Registrado en `AddOpenApi`; Scalar con `AddPreferredSecuritySchemes(["Bearer"])`. API confirmada contra los XML de Microsoft.OpenApi 2.12.2 y Scalar.AspNetCore 3.4.0.
+  - **Archivos:** creados `src/api/OpenApi/BearerSecuritySchemeTransformer.cs` · modificados `src/api/Program.cs` · eliminados ninguno
+  - **Verificaciones:**
+    - `dotnet build Agora.slnx` → `PASS` (0 advertencias, 0 errores)
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (exit 0)
+    - `dotnet test Agora.slnx` → `PASS` (UnitTests 88/88, IntegrationTests 1/1)
+    - `curl /openapi/v1.json` → `PASS`: OpenAPI 3.1.1; `securitySchemes.Bearer` = `{type: http, scheme: bearer, bearerFormat: JWT}`; sin `security` global; `security` solo en `GET /api/auth/me` (no en register, login, categorías ni `/health`)
+    - `/scalar` → `PASS`: config con `preferredSecurityScheme: ["Bearer"]`; panel "Selected Auth Type: Bearer" con la descripción
+    - Navegador (Playwright, Chromium) en `/scalar` → `PASS`: token del login pegado en "Bearer Token" → "Test Request" de `/api/auth/me` sale con `Authorization: Bearer …` → 200; con el campo vacío → 401
+    - Log de la API → `PASS` (sin `fail:` ni excepciones)
+    - Revisor genérico (subagente) → sin críticos ni menores
+    - Prueba manual del usuario en `/scalar` → `NOT_RUN` (opcional; la cubre la prueba con navegador)
+  - **Limitaciones / desvíos:**
+    - El transformador va en `src/api/OpenApi/` (opción prevista en el plan).
+    - Detecta la protección por atributos (`[Authorize]`/`[AllowAnonymous]`). Si más adelante se protege con `RequireAuthorization()` o una `FallbackPolicy` (D-05 c, hoy descartada), habrá que ajustarlo (nota del revisor).
+    - Scalar no recuerda el token al recargar la página (no se activó `EnablePersistentAuthentication`, fuera del alcance).
+  - **Commit:** pendiente
 
 ## 7. Impacto y riesgos
 
@@ -316,6 +333,11 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 | 37 | 2026-12-01 | T-04 | `IMPLEMENTATION` | Correcciones del revisor: `/me` con `sub`/`email` ausente o inválido → 401 (antes 500); referencias "CAT-001 D-06/D-16" en `ApiControllerBase`; IdentityModel alineado en 8.23.0 | `AuthController.cs`, `ApiControllerBase.cs`, `api.csproj` | — | Agente | — |
 | 38 | 2026-12-01 | T-04 | `VERIFICATION` | build `PASS` (0/0); format `PASS`; suite 88/88 + 1/1; `project.assets.json`: todos los `Microsoft.IdentityModel.*` y `System.IdentityModel.Tokens.Jwt` en 8.23.0; HTTP de nuevo: me 200/401/401, login malo 401, categoría inválida 400 | `dotnet build Agora.slnx`; `dotnet format Agora.slnx --verify-no-changes`; `dotnet test Agora.slnx`; `curl` | ver Resultado T-04 | Agente | — |
 | 39 | 2026-12-01 | T-04 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
+| 40 | 2026-12-01 | T-04 | `TASK_APPROVED` | "apruebo T-04". Sin commit todavía: los archivos de T-04 están en el stage (`git add`) | — | — | Usuario | — |
+| 41 | 2026-12-01 | T-05 | `TASK_AUTHORIZED` | "sigue con T-05"; comprobaciones previas OK (T-04 `APPROVED`, D-05 aprobada, ninguna otra tarea abierta) | — | — | Usuario | — |
+| 42 | 2026-12-01 | T-05 | `IMPLEMENTATION` | `BearerSecuritySchemeTransformer` (documento + operación) y Bearer preferido en Scalar | `src/api/OpenApi/BearerSecuritySchemeTransformer.cs`, `src/api/Program.cs` | — | Agente | — |
+| 43 | 2026-12-01 | T-05 | `VERIFICATION` | build `PASS` (0/0); format `PASS`; suite 88/88 + 1/1; `/openapi/v1.json` `PASS`; Scalar en navegador: con token 200, sin token 401 `PASS`; revisor sin hallazgos; prueba manual del usuario `NOT_RUN` (opcional) | `dotnet build Agora.slnx`; `dotnet format Agora.slnx --verify-no-changes`; `dotnet test Agora.slnx`; `curl /openapi/v1.json`; `playwright-cli` | ver Resultado T-05 | Agente | — |
+| 44 | 2026-12-01 | T-05 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
 
 ## 9. Cierre
 

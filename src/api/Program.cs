@@ -1,4 +1,5 @@
 using api.ExceptionHandling;
+using api.OpenApi;
 using application;
 using infrastructure;
 using infrastructure.Identity;
@@ -22,6 +23,10 @@ builder.Services.AddOpenApi(options =>
         document.Info.Version = "v1";
         return Task.CompletedTask;
     });
+
+    // Esquema Bearer (JWT) para enviar el token desde Scalar.
+    options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+    options.AddOperationTransformer<BearerSecuritySchemeTransformer>();
 });
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
@@ -65,6 +70,8 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference(options =>
     {
         options.Title = "Agora API";
+        // Bearer queda seleccionado en el panel de autenticación: basta con pegar el token del login.
+        options.AddPreferredSecuritySchemes([BearerSecuritySchemeTransformer.SchemeName]);
     });
 }
 

@@ -1,3 +1,4 @@
+using api.ExceptionHandling;
 using application;
 using infrastructure;
 using Scalar.AspNetCore;
@@ -21,10 +22,16 @@ builder.Services.AddOpenApi(options =>
 });
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
+
+// Excepciones no controladas (GlobalExceptionHandler) y respuestas de error sin cuerpo (404 de ruta, 405)
+// responden con ProblemDetails (D-12).
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

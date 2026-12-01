@@ -1,11 +1,8 @@
-using System.Text.Json;
 using api.Contracts.Categories;
 using application.Categories.Commands;
 using application.Categories.Dtos;
 using application.Categories.UseCases;
-using application.Common;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace api.Controllers;
 
@@ -16,7 +13,7 @@ public sealed class CategoriesController(
     UpdateCategoryUseCase updateCategory,
     DeleteCategoryUseCase deleteCategory,
     GetCategoryByIdUseCase getCategoryById,
-    ListCategoriesUseCase listCategories) : ControllerBase
+    ListCategoriesUseCase listCategories) : ApiControllerBase
 {
     /// <summary>Lista las categorías; con <paramref name="isActive"/> filtra por estado.</summary>
     [HttpGet]
@@ -77,30 +74,5 @@ public sealed class CategoriesController(
     {
         var result = await deleteCategory.ExecuteAsync(id, cancellationToken);
         return result.IsSuccess ? NoContent() : ToProblem(result.Error!);
-    }
-
-    /// <summary>Convierte el error de un caso de uso en ProblemDetails (D-06).</summary>
-    private ActionResult ToProblem(Error error) => error.Type switch
-    {
-        // Vía ModelState para que ProblemDetailsFactory complete type y traceId, igual que los 400 de MVC.
-        ErrorType.Validation => ValidationProblem(ToModelState(error.ValidationErrors)),
-        ErrorType.NotFound => Problem(detail: error.Message, statusCode: StatusCodes.Status404NotFound),
-        ErrorType.Conflict => Problem(detail: error.Message, statusCode: StatusCodes.Status409Conflict),
-        _ => throw new ArgumentOutOfRangeException(nameof(error), error.Type, "Tipo de error no soportado."),
-    };
-
-    private static ModelStateDictionary ToModelState(IReadOnlyDictionary<string, string[]>? errors)
-    {
-        var modelState = new ModelStateDictionary();
-        foreach (var (field, messages) in errors ?? new Dictionary<string, string[]>())
-        {
-            foreach (var message in messages)
-            {
-                // Claves en camelCase como el resto del JSON: "Name" → "name" (D-16).
-                modelState.AddModelError(JsonNamingPolicy.CamelCase.ConvertName(field), message);
-            }
-        }
-
-        return modelState;
     }
 }

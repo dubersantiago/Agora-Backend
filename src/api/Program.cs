@@ -1,6 +1,9 @@
 using api.ExceptionHandling;
 using application;
 using infrastructure;
+using infrastructure.Identity;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
 // Carga el .env (buscando hacia arriba desde el directorio actual) como variables de entorno.
@@ -26,6 +29,26 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
+// Valida el JWT de las peticiones con los mismos JWT_* con que se emite (USR-001 D-04). Solo exigen token los
+// endpoints con [Authorize] (D-05).
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<JwtSettings>((options, jwt) =>
+    {
+        // Conserva los nombres de los claims del token (sub, email) en lugar de mapearlos a los de .NET.
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = jwt.Issuer,
+            ValidAudience = jwt.Audience,
+            IssuerSigningKey = jwt.CreateSigningKey(),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            // El token lo emite este mismo servidor: sin margen, vence exactamente en expiresAt.
+            ClockSkew = TimeSpan.Zero,
+        };
+    });
+builder.Services.AddAuthorization();
+
 var app = builder.Build();
 
 // Excepciones no controladas (GlobalExceptionHandler) y respuestas de error sin cuerpo (404 de ruta, 405)
@@ -46,6 +69,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapGet("/health", () => "App corriendo")
     .WithName("Gethealth");

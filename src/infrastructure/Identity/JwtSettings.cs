@@ -1,4 +1,6 @@
+using System.Text;
 using Microsoft.Extensions.Configuration;
+using Microsoft.IdentityModel.Tokens;
 
 namespace infrastructure.Identity;
 
@@ -12,6 +14,9 @@ public sealed record JwtSettings(string Secret, string Issuer, string Audience, 
     public const int MinSecretLength = 32;
 
     public const int DefaultExpirationMinutes = 60;
+
+    /// <summary>Clave HS256: la misma para firmar (<see cref="JwtTokenGenerator"/>) y para validar (API).</summary>
+    public SymmetricSecurityKey CreateSigningKey() => new(Encoding.UTF8.GetBytes(Secret));
 
     /// <summary>Lee y valida la configuración; falla al iniciar la app con un mensaje que apunta a .env.example.</summary>
     public static JwtSettings FromConfiguration(IConfiguration configuration)

@@ -11,8 +11,8 @@
 - **Creado:** 2026-12-01
 - **Última actualización:** 2026-12-01
 - **Plan aprobado por el usuario:** sí (2026-12-01, bitácora fila 3)
-- **Tarea activa:** T-03
-- **Autorización de ejecución vigente:** T-03 (2026-12-01, bitácora fila 24)
+- **Tarea activa:** T-04
+- **Autorización de ejecución vigente:** T-04 (2026-12-01, bitácora fila 33)
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 ### Estados
@@ -164,7 +164,7 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
   - **Commit:** `ea21444` (bitácora fila 23)
 
 ### T-03 — Caso de uso de login y generación de JWT
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-01, bitácora fila 31)
 - **Objetivo:** validar credenciales y emitir un JWT.
 - **Alcance:** `LoginCommand`, validador, `LoginUseCase`, DTO `{ accessToken, expiresAt }` (D-04); `ErrorType.Unauthorized` + `Error.Unauthorized(...)` en `Result.cs` con mensaje genérico (no revela si el email existe); puerto `ITokenGenerator` en `application` e implementación en `infrastructure` (claims `sub`, `email`, `jti`; HS256) leyendo `JWT_*` con error claro si faltan; `.env.example` con las variables nuevas; tests unitarios con fakes.
 - **Archivos previstos:** `src/application/Common/Result.cs`, `src/application/Users/**`, `src/application/DependencyInjection.cs`, `src/infrastructure/Identity/*` (token), `src/infrastructure/infrastructure.csproj` (paquete de JWT si hace falta), `src/infrastructure/DependencyInjection.cs`, `.env.example`, `tests/UnitTests/Application/*Login*`
@@ -197,26 +197,46 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
     - Ajustes menores (fila 25): `ITokenGenerator` en la raíz de `application/Users/` como `IUserAccounts`; `TimeProvider.System` registrado para el generador; hash ficticio en el login fallido; `JWT_SECRET` vacío en `.env.example`.
     - **Tu `.env` no tiene las variables `JWT_*`: la API (y `dotnet ef`) no arrancan hasta agregarlas.**
     - El login sigue revelando si un email existe a través del 409 del registro público (D-02); el hash ficticio solo evita hacerlo por tiempos.
-  - **Commit:** pendiente
+  - **Commit:** `ae3a02f` (bitácora fila 32)
 
 ### T-04 — Autenticación JWT en la API y `AuthController`
-- **Estado:** `PENDING`
+- **Estado:** `READY_FOR_REVIEW`
 - **Objetivo:** exponer registro y login por HTTP y validar el token.
 - **Alcance:** paquete `Microsoft.AspNetCore.Authentication.JwtBearer` en `api`; `AddAuthentication().AddJwtBearer(...)` con los mismos `JWT_*`, `AddAuthorization`, `UseAuthentication`/`UseAuthorization` en `Program.cs`; requests `RegisterRequest`/`LoginRequest` en `src/api/Contracts/Auth/`; `AuthController` (`/api/auth/register` → 201, `/api/auth/login` → 200, protegidos según D-05); 401 como ProblemDetails; extraer la traducción `Error` → ProblemDetails de `CategoriesController` a un helper compartido en `src/api` para no duplicarla (sin cambio de comportamiento en categorías); peticiones de ejemplo en `api.http`.
 - **Archivos previstos:** `src/api/api.csproj`, `src/api/Program.cs`, `src/api/Contracts/Auth/*`, `src/api/Controllers/AuthController.cs`, `src/api/Controllers/CategoriesController.cs`, `src/api/<helper de errores>.cs`, `src/api/api.http`
 - **Dependencias:** T-03
 - **Decisiones requeridas:** D-02, D-04, D-05
 - **Criterios de aceptación:**
-  - [ ] Registro válido → 201; duplicado → 409; inválido → 400 con `errors` en camelCase.
-  - [ ] Login correcto → 200 con token; incorrecto → 401 ProblemDetails.
-  - [ ] Endpoint protegido sin token o con token inválido/expirado → 401; con token válido → 200.
-  - [ ] Las respuestas de categorías no cambian (salvo lo que decida D-05).
+  - [x] Registro válido → 201; duplicado → 409; inválido → 400 con `errors` en camelCase.
+  - [x] Login correcto → 200 con token; incorrecto → 401 ProblemDetails.
+  - [x] Endpoint protegido sin token o con token inválido/expirado → 401; con token válido → 200.
+  - [x] Las respuestas de categorías no cambian (salvo lo que decida D-05).
 - **Verificaciones requeridas:**
-  - [ ] `dotnet build Agora.slnx`
-  - [ ] `dotnet format Agora.slnx --verify-no-changes`
-  - [ ] `dotnet test Agora.slnx`
-  - [ ] Manual: flujo de `api.http` (registro, login, endpoint protegido con y sin token, categorías)
-- **Resultado:** pendiente.
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes`
+  - [x] `dotnet test Agora.slnx`
+  - [x] Manual: flujo de `api.http` (registro, login, endpoint protegido con y sin token, categorías) — ejecutado por el agente con `curl` contra la API y la base local; el usuario puede repetirlo desde `api.http`
+- **Resultado:**
+  - **Hecho:** JwtBearer 10.0.13 en `api`; `AddAuthentication().AddJwtBearer()` configurado desde el `JwtSettings` registrado (emisor, audiencia, clave HS256 compartida con el generador vía `JwtSettings.CreateSigningKey()`, solo HS256, `ClockSkew = 0`, `MapInboundClaims = false`); `AddAuthorization`, `UseAuthentication`/`UseAuthorization`. `ApiControllerBase` con la traducción `Error` → ProblemDetails movida desde `CategoriesController`, más `Unauthorized` → 401. `AuthController`: `POST /api/auth/register` (201 con `UserResponse`, sin `Location`; 400; 409), `POST /api/auth/login` (200 `{ accessToken, expiresAt }`; 400; 401), `GET /api/auth/me` con `[Authorize]` (200 `{ id, email }` del token; 401). Contratos `RegisterRequest`, `LoginRequest`, `CurrentUserResponse`. Sección Auth en `api.http`. El 401 del challenge de JwtBearer sale como ProblemDetails gracias a `UseStatusCodePages` (existente).
+  - **Archivos:** creados `src/api/Controllers/ApiControllerBase.cs`, `src/api/Controllers/AuthController.cs`, `src/api/Contracts/Auth/RegisterRequest.cs`, `src/api/Contracts/Auth/LoginRequest.cs`, `src/api/Contracts/Auth/CurrentUserResponse.cs` · modificados `src/api/api.csproj`, `src/api/Program.cs`, `src/api/Controllers/CategoriesController.cs`, `src/api/api.http`, `src/infrastructure/Identity/JwtSettings.cs`, `src/infrastructure/Identity/JwtTokenGenerator.cs` · eliminados ninguno
+  - **Verificaciones:**
+    - `dotnet build Agora.slnx` → `PASS` (0 advertencias, 0 errores)
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (exit 0)
+    - `dotnet test Agora.slnx` → `PASS` (UnitTests 88/88, IntegrationTests 1/1)
+    - HTTP contra la API (`dotnet run`, perfil http) y MySQL local → `PASS`:
+      - registro: 201 (email y nombre recortados), 409 con el email en mayúsculas, 400 `errors.email` con email inválido, 400 `errors.password` con los 3 mensajes de la política en español, 400 `email` + `password` con cuerpo vacío, 201 con email `o'josé-…@agora.test` (D-06)
+      - login: 200 `{ accessToken, expiresAt }` (también con el email especial), 401 "Email o contraseña incorrectos." con contraseña mala y con email inexistente, 400 con campos vacíos
+      - `/api/auth/me`: 200 `{ id, email }` con token válido; 401 ProblemDetails + `WWW-Authenticate: Bearer` sin token, con firma alterada, con otra clave, vencido (emitido hace 61 min), con otro emisor y con esquema `Basic`
+      - categorías: 201, 409, 400 `errors.name`, 200, 404, 204, 404 tras borrar, 404 de ruta y lista sin token 200 — igual que antes
+    - Esto cubre también lo que T-02 y T-03 dejaron `NOT_RUN` (creación real con Identity/MySQL, 409, mensajes de política, emails con caracteres especiales, `FindByCredentialsAsync` real) y confirma que Identity EF 9.0.23 funciona con el framework compartido 10.x.
+    - Log de la API → `PASS` (sin `fail:` ni excepciones)
+    - Revisor genérico (subagente) → sin críticos; 3 menores introducidos, corregidos (abajo); 2 preexistentes anotados en §7
+  - **Limitaciones / desvíos:**
+    - Ajustes menores (fila 34): `JwtSettings.CreateSigningKey()` (toca 2 archivos de infraestructura de T-03) para que firma y validación usen la misma clave; contrato `CurrentUserResponse` (D-05 pide id y email); `ApiControllerBase` como forma del helper compartido; `ClockSkew = 0`; registro 201 sin `Location` (no hay endpoint de usuario por id); `Microsoft.IdentityModel.Protocols.OpenIdConnect` 8.23.0 en `api` para alinear toda la familia `Microsoft.IdentityModel.*` en 8.23.0 (JwtBearer traía 8.19.2).
+    - Datos de prueba creados en tu base local: usuarios `t04-1796150325@agora.test` y `o'josé-1796150325@agora.test` (contraseña `Clave#123`). La categoría de prueba se borró.
+    - Con email inválido y contraseña débil a la vez, el 400 solo lista el email: la política de contraseña la aplica Identity, después de la validación de `application` (diseño de T-02).
+    - `WWW-Authenticate` incluye el motivo del rechazo (`error_description`), comportamiento por defecto de JwtBearer.
+  - **Commit:** pendiente
 
 ### T-05 — Bearer en OpenAPI y Scalar
 - **Estado:** `PENDING`
@@ -251,6 +271,7 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 - **Observaciones fuera de alcance (no tocar sin pedirlo):**
   - `docs/contexts/_config.md` lista como falla preexistente de formato `src/api/Program.cs`; al 2026-12-01 `dotnet format --verify-no-changes` pasa (exit 0), así que esa entrada está desactualizada.
   - `src/api/api.http:3` todavía tiene la petición a `/weatherforecast/` de la plantilla, que ya no existe.
+  - `Required(...)` está duplicado en `src/infrastructure/Identity/JwtSettings.cs` y `src/infrastructure/DependencyInjection.cs` (revisor de T-04; chico, no se unifica).
 
 ## 8. Bitácora
 
@@ -286,6 +307,15 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 | 28 | 2026-12-01 | T-03 | `IMPLEMENTATION` | Correcciones del revisor: hash ficticio, `now` truncado a segundos, `JWT_SECRET=` vacío, test `PasswordIsNotTrimmed` | `UserAccounts.cs`, `JwtTokenGenerator.cs`, `.env.example`, `LoginUseCaseTests.cs` | — | Agente | — |
 | 29 | 2026-12-01 | T-03 | `VERIFICATION` | build `PASS` (0/0); format `PASS`; Login 11/11; suite 88/88 + 1/1; token: `ExpiresAt` == `exp` exacto; `FindByCredentialsAsync` real `NOT_RUN` (→ T-04) | `dotnet build Agora.slnx`; `dotnet format Agora.slnx --verify-no-changes`; `dotnet test Agora.slnx`; programa en scratchpad | ver Resultado T-03 | Agente | — |
 | 30 | 2026-12-01 | T-03 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
+| 31 | 2026-12-01 | T-03 | `TASK_APPROVED` | "apruebo T-03" | — | — | Usuario | — |
+| 32 | 2026-12-01 | T-03 | `COMMIT` | Commit de T-03 detectado en `git log` (working tree limpio) | `ae3a02f` — 19 archivos, +400/−13 | — | Usuario | `ae3a02f` |
+| 33 | 2026-12-01 | T-04 | `TASK_AUTHORIZED` | "sigue con T-04"; comprobaciones previas OK (T-03 `APPROVED`, D-02/D-04/D-05 aprobadas, ninguna otra tarea abierta); el `.env` ya tiene las variables `JWT_*` | — | — | Usuario | — |
+| 34 | 2026-12-01 | T-04 | `SCOPE_CHANGE` | Menor: `JwtSettings.CreateSigningKey()` (clave compartida firma/validación); `CurrentUserResponse`; `ApiControllerBase` como helper compartido; `ClockSkew = 0`; 201 sin `Location`; `Microsoft.IdentityModel.Protocols.OpenIdConnect` 8.23.0 para alinear versiones | ver Resultado T-04 | — | Agente | — |
+| 35 | 2026-12-01 | T-04 | `IMPLEMENTATION` | JwtBearer, `AuthController`, contratos, `ApiControllerBase`, `api.http` | Archivos del Resultado de T-04; `dotnet add src/api package Microsoft.AspNetCore.Authentication.JwtBearer --version 10.0.13` | — | Agente | — |
+| 36 | 2026-12-01 | T-04 | `VERIFICATION` | build `PASS` (0/0); format `PASS`; suite 88/88 + 1/1; HTTP registro/login/me/categorías contra MySQL `PASS` (29 llamadas, ver Resultado) | `dotnet build`; `dotnet format --verify-no-changes`; `dotnet test`; `dotnet run --project src/api` + `curl`; tokens vencido/otra clave/otro emisor con programa en scratchpad | `PASS` | Agente | — |
+| 37 | 2026-12-01 | T-04 | `IMPLEMENTATION` | Correcciones del revisor: `/me` con `sub`/`email` ausente o inválido → 401 (antes 500); referencias "CAT-001 D-06/D-16" en `ApiControllerBase`; IdentityModel alineado en 8.23.0 | `AuthController.cs`, `ApiControllerBase.cs`, `api.csproj` | — | Agente | — |
+| 38 | 2026-12-01 | T-04 | `VERIFICATION` | build `PASS` (0/0); format `PASS`; suite 88/88 + 1/1; `project.assets.json`: todos los `Microsoft.IdentityModel.*` y `System.IdentityModel.Tokens.Jwt` en 8.23.0; HTTP de nuevo: me 200/401/401, login malo 401, categoría inválida 400 | `dotnet build Agora.slnx`; `dotnet format Agora.slnx --verify-no-changes`; `dotnet test Agora.slnx`; `curl` | ver Resultado T-04 | Agente | — |
+| 39 | 2026-12-01 | T-04 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
 
 ## 9. Cierre
 
@@ -305,3 +335,4 @@ El contexto pasa a `COMPLETED` solo si se cumplen todas las condiciones:
 |---|---|
 | `6cc74c0` | T-01 |
 | `ea21444` | T-02 |
+| `ae3a02f` | T-03 |

@@ -90,3 +90,82 @@ DELETE {{api_HostAddress}}/api/categories/{{categoryId}}
 GET {{api_HostAddress}}/health
 
 ###
+
+### Auth — flujo completo (ejecutar en orden)
+
+# Registro (201). Política de contraseña: ≥6 caracteres, mayúscula, minúscula, dígito y símbolo.
+POST {{api_HostAddress}}/api/auth/register
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "ana@agora.test",
+  "password": "Clave#123",
+  "fullName": "Ana Pérez"
+}
+
+###
+
+# Email ya registrado, sin distinguir mayúsculas (409)
+POST {{api_HostAddress}}/api/auth/register
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "ANA@agora.test",
+  "password": "Clave#123"
+}
+
+###
+
+# Datos inválidos (400 con errores por campo)
+POST {{api_HostAddress}}/api/auth/register
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "no-es-un-email",
+  "password": "corta"
+}
+
+###
+
+# Login (200 con accessToken y expiresAt)
+# @name login
+POST {{api_HostAddress}}/api/auth/login
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "ana@agora.test",
+  "password": "Clave#123"
+}
+
+###
+
+@accessToken = {{login.response.body.$.accessToken}}
+
+# Credenciales incorrectas (401)
+POST {{api_HostAddress}}/api/auth/login
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "ana@agora.test",
+  "password": "Incorrecta#1"
+}
+
+###
+
+# Usuario del token (200)
+GET {{api_HostAddress}}/api/auth/me
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+###
+
+# Sin token (401)
+GET {{api_HostAddress}}/api/auth/me
+Accept: application/json
+
+###

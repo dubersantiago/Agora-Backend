@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Text;
 using application.Users;
 using application.Users.Dtos;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -10,9 +9,7 @@ namespace infrastructure.Identity;
 /// <summary>Access token JWT firmado con HS256 (USR-001 D-04).</summary>
 public sealed class JwtTokenGenerator(JwtSettings settings, TimeProvider timeProvider) : ITokenGenerator
 {
-    private readonly SigningCredentials _credentials = new(
-        new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.Secret)),
-        SecurityAlgorithms.HmacSha256);
+    private readonly SigningCredentials _credentials = new(settings.CreateSigningKey(), SecurityAlgorithms.HmacSha256);
 
     private readonly JsonWebTokenHandler _handler = new();
 

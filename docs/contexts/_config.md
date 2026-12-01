@@ -33,6 +33,9 @@ ls src/infrastructure/Persistence/Migrations/                               # hi
   - Acceso a datos solo desde `infrastructure` (EF Core / `AgoraDbContext`); los servicios se registran en `DependencyInjection.cs`.
   - Cambios de esquema siempre con migración de EF Core generada (`dotnet ef migrations add`), nunca editando la base a mano; no aplicar migraciones en entornos compartidos sin autorización.
   - Variables de configuración nuevas se documentan en `.env.example`.
+  - Interfaces de repositorio en `domain/<Agregado>/`; las implementa `infrastructure`.
+  - `application/<Agregado>/` separado por carpetas: `Commands/`, `UseCases/`, `Validators/`, `Dtos/`.
+  - Un caso de uso = una clase concreta con un solo método `ExecuteAsync`. Commands solo para escrituras con cuerpo (crear/actualizar); lecturas y borrado reciben parámetros simples. Los requests HTTP viven en `src/api` y el controller los convierte en commands. Sin servicios con varios métodos.
 
 ## Implementación
 

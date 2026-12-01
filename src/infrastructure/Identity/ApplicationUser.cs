@@ -1,3 +1,4 @@
+using application.Users.Validators;
 using Microsoft.AspNetCore.Identity;
 
 namespace infrastructure.Identity;
@@ -8,7 +9,8 @@ namespace infrastructure.Identity;
 /// </summary>
 public sealed class ApplicationUser : IdentityUser<Guid>
 {
-    public const int FullNameMaxLength = 150;
+    // Mismo límite que valida application; cambiarlo exige una migración.
+    public const int FullNameMaxLength = UserRules.FullNameMaxLength;
 
     /// <summary>Nombre completo opcional del registro (D-02).</summary>
     public string? FullName { get; set; }

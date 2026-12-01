@@ -1,3 +1,4 @@
+using application.Users;
 using domain.Categories;
 using infrastructure.Identity;
 using infrastructure.Persistence;
@@ -28,9 +29,15 @@ public static class DependencyInjection
         services.AddIdentityCore<ApplicationUser>(options =>
             {
                 options.User.RequireUniqueEmail = true;
+                // UserName = email: sin restricción de caracteres para no rechazar emails válidos como o'brien@…
+                // o josé@…; el formato lo valida application (D-06).
+                options.User.AllowedUserNameCharacters = string.Empty;
                 options.Lockout.AllowedForNewUsers = false;
             })
-            .AddEntityFrameworkStores<AgoraDbContext>();
+            .AddEntityFrameworkStores<AgoraDbContext>()
+            .AddErrorDescriber<SpanishIdentityErrorDescriber>();
+
+        services.AddScoped<IUserAccounts, UserAccounts>();
 
         return services;
     }

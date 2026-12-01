@@ -4,15 +4,15 @@
 
 - **ID:** USR-001
 - **Modo:** normal (Identity/JWT, cambio de modelo en `AgoraDbContext` y migración: áreas siempre en modo normal)
-- **Estado del contexto:** `IN_PROGRESS`
+- **Estado del contexto:** `PLAN_APPROVED`
 - **Spec / brief:** sin spec — descripción del usuario (2026-12-01): "Usuarios con Identity para hacer el login, el register de un usuario y configurar Scalar para usar el token en las peticiones"
 - **Área:** `src/domain`, `src/application`, `src/infrastructure` (incl. `Persistence/Migrations`), `src/api`, `tests/UnitTests`
 - **Rama de trabajo:** `development`
 - **Creado:** 2026-12-01
 - **Última actualización:** 2026-12-01
 - **Plan aprobado por el usuario:** sí (2026-12-01, bitácora fila 3)
-- **Tarea activa:** T-01
-- **Autorización de ejecución vigente:** T-01 (2026-12-01, bitácora fila 4)
+- **Tarea activa:** ninguna
+- **Autorización de ejecución vigente:** ninguna
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 ### Estados
@@ -88,12 +88,14 @@ Permitir que un usuario se registre e inicie sesión contra la API usando ASP.NE
 | D-04 | Token | a) solo access token JWT HS256, expira en 60 min, respuesta `{ accessToken, expiresAt }`; config por `JWT_SECRET` (≥32 caracteres), `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_EXPIRATION_MINUTES` en `.env` · b) a + refresh token (tabla y endpoint extra) | a) suficiente para empezar; refresh token es otro trabajo | a) solo access token JWT HS256, 60 min, `{ accessToken, expiresAt }`, variables `JWT_*` | T-03, T-04 | `APPROVED` | 2026-12-01 | Usuario |
 | D-05 | Qué endpoints exigen token | a) solo un `GET /api/auth/me` nuevo (devuelve id y email del token) para probar desde Scalar; categorías siguen abiertas · b) a + `[Authorize]` en `CategoriesController` · c) política global: todo exige token salvo `[AllowAnonymous]` | a) no cambia el contrato de categorías; proteger el resto se decide aparte | a) solo `GET /api/auth/me` protegido; categorías abiertas | T-04, T-05 | `APPROVED` | 2026-12-01 | Usuario |
 
+| D-06 | Emails con caracteres que Identity no admite en `UserName` (surgida en T-02, fila 13) | a) aceptar la limitación: `AllowedUserNameCharacters` por defecto (`a-zA-Z0-9-._@+`), esos emails reciben "El email no es válido." · b) `options.User.AllowedUserNameCharacters = string.Empty` (sin restricción; el formato ya lo valida FluentValidation) | b) una línea; evita rechazar emails válidos (`o'brien@…`, `josé@…`) | b) `AllowedUserNameCharacters = string.Empty`, aplicado en T-02 (fila 20) | T-02 | `APPROVED` | 2026-12-01 | Usuario |
+
 Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 
 ## 6. Plan de tareas
 
 ### T-01 — Identity en infraestructura y migración
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-01, bitácora fila 10)
 - **Objetivo:** persistir usuarios de Identity en MySQL.
 - **Alcance:** paquete `Microsoft.AspNetCore.Identity.EntityFrameworkCore` 9.0.x en `infrastructure`; `ApplicationUser : IdentityUser<Guid>` (D-01); `AgoraDbContext` pasa a `IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>`; `AddIdentityCore<ApplicationUser>()` + `AddEntityFrameworkStores` con las opciones de D-03; migración `AddIdentity` generada con `dotnet ef`.
 - **Archivos previstos:** `src/infrastructure/infrastructure.csproj`, `src/infrastructure/Identity/ApplicationUser.cs`, `src/infrastructure/Persistence/AgoraDbContext.cs`, `src/infrastructure/DependencyInjection.cs`, `src/infrastructure/Persistence/Migrations/<fecha>_AddIdentity*.cs`, `AgoraDbContextModelSnapshot.cs`
@@ -102,13 +104,13 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 - **Criterios de aceptación:**
   - [x] La migración solo crea tablas de Identity (`AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `AspNetRoleClaims`); no altera `Categories`.
   - [x] `domain` y `application` siguen sin referencias a Identity ni EF.
-  - [ ] La migración se aplica en la base local sin errores (con autorización del usuario). — `NOT_RUN`: pendiente de autorización para `dotnet ef database update`.
+  - [x] La migración se aplica en la base local sin errores (aplicada por el usuario; confirmada en la fila 9).
 - **Verificaciones requeridas:**
   - [x] `dotnet build Agora.slnx`
   - [x] `dotnet format Agora.slnx --verify-no-changes`
   - [x] `dotnet test Agora.slnx` (regresión de categorías)
   - [x] Revisión del `Up()`/`Down()` de la migración
-  - [ ] Manual: `dotnet ef database update` en la base local y `SHOW TABLES`
+  - [x] Manual: `dotnet ef database update` en la base local (usuario) y `dotnet ef migrations list` (agente)
 - **Resultado:**
   - **Hecho:** paquete `Microsoft.AspNetCore.Identity.EntityFrameworkCore` 9.0.23 (línea EF 9, compatible con Pomelo 9.0.0); `ApplicationUser : IdentityUser<Guid>` con `FullName` opcional (máx. 150); `AgoraDbContext` hereda de `IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>`; `AddIdentityCore` + `AddEntityFrameworkStores` con email único y sin bloqueo (D-03, política de contraseña por defecto); migración `20261201162617_AddIdentity` generada con `dotnet ef migrations add AddIdentity --project src/infrastructure --startup-project src/api --output-dir Persistence/Migrations`.
   - **Archivos:** creados `src/infrastructure/Identity/ApplicationUser.cs`, `src/infrastructure/Persistence/Configurations/ApplicationUserConfiguration.cs`, `src/infrastructure/Persistence/Migrations/20261201162617_AddIdentity.cs`, `src/infrastructure/Persistence/Migrations/20261201162617_AddIdentity.Designer.cs` · modificados `src/infrastructure/infrastructure.csproj`, `src/infrastructure/Persistence/AgoraDbContext.cs`, `src/infrastructure/DependencyInjection.cs`, `src/infrastructure/Persistence/Migrations/AgoraDbContextModelSnapshot.cs` · eliminados ninguno
@@ -120,28 +122,46 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
     - Revisión de la migración → `PASS`: `Up()` solo crea las 7 tablas `AspNet*` con índices y FKs; `Down()` las elimina; el snapshot solo agrega líneas
     - Revisor genérico (subagente, solo lectura) → `PASS` sin críticos; 3 menores (ver Limitaciones)
     - Manual: `dotnet ef database update` + `SHOW TABLES` → `NOT_RUN` (requiere autorización del usuario para tocar la base local)
+    - Actualización (fila 9): el usuario aplicó la migración; `dotnet ef migrations list` → `PASS` (`20261201162617_AddIdentity` sin marca `(Pending)`). `SHOW TABLES` no se ejecutó.
   - **Limitaciones / desvíos:**
     - Ajuste menor (bitácora fila 5): `FullName` (D-02) y `ApplicationUserConfiguration.cs` entran en T-01 para no necesitar una segunda migración en T-02. Longitud 150 elegida por el agente (no estaba decidida).
     - En la API (Sdk.Web, net10) `Identity.Core/Stores` vienen del framework compartido 10.x, mientras `Identity.EntityFrameworkCore` es 9.0.23: compila sin avisos, pero la combinación solo se confirma en ejecución (prueba manual de T-02/T-03).
     - `EmailIndex` (por defecto de Identity) no es único; la unicidad del email la garantiza la base solo si `UserName` = email (índice único `UserNameIndex`). Requisito para T-02 (ver §7).
-  - **Commit:** pendiente
+  - **Commit:** `6cc74c0` (bitácora fila 12)
 
 ### T-02 — Caso de uso de registro
-- **Estado:** `PENDING`
+- **Estado:** `APPROVED` (2026-12-01, bitácora fila 22)
 - **Objetivo:** registrar un usuario desde `application`.
 - **Alcance:** puerto de cuentas de usuario (D-01) en `application/Users/`; `RegisterUserCommand`, validador FluentValidation, `RegisterUserUseCase`, DTO de respuesta (`id`, `email`…); errores: validación → 400 por campo, email duplicado → `Conflict`; implementación del puerto en `infrastructure` con `UserManager` (errores de contraseña de Identity → errores de validación del campo `password`); tests unitarios con un fake del puerto.
 - **Archivos previstos:** `src/application/Users/{Commands,UseCases,Validators,Dtos}/*`, `src/application/DependencyInjection.cs`, `src/infrastructure/Identity/*` (implementación), `src/infrastructure/DependencyInjection.cs`, `tests/UnitTests/Application/*Register*`
 - **Dependencias:** T-01
-- **Decisiones requeridas:** D-01, D-02
+- **Decisiones requeridas:** D-01, D-02, D-06
 - **Criterios de aceptación:**
-  - [ ] Datos válidos → usuario creado y DTO devuelto.
-  - [ ] Email inválido/vacío o contraseña que no cumple la política → `Error` de validación con mensajes por campo.
-  - [ ] Email ya registrado → `Error` de tipo `Conflict`.
+  - [ ] Datos válidos → usuario creado y DTO devuelto. — Caso de uso `PASS` (tests); creación real con Identity/MySQL `NOT_RUN` → prueba manual en T-04.
+  - [ ] Email inválido/vacío o contraseña que no cumple la política → `Error` de validación con mensajes por campo. — Validador `PASS` (tests); política de contraseña y email rechazado por Identity (`UserAccounts.ToError`) `NOT_RUN` → prueba manual en T-04.
+  - [ ] Email ya registrado → `Error` de tipo `Conflict`. — Mapeo en `UserAccounts` revisado por lectura; `NOT_RUN` en ejecución → prueba manual en T-04.
 - **Verificaciones requeridas:**
-  - [ ] `dotnet build Agora.slnx`
-  - [ ] `dotnet format Agora.slnx --verify-no-changes`
-  - [ ] `dotnet test Agora.slnx --filter "FullyQualifiedName~RegisterUser"`
-- **Resultado:** pendiente.
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes`
+  - [x] `dotnet test Agora.slnx --filter "FullyQualifiedName~RegisterUser"`
+- **Resultado:**
+  - **Hecho:** puerto `IUserAccounts` (crear usuario, `Result<UserResponse>`); `RegisterUserCommand`, `RegisterUserCommandValidator` con reglas en `UserRules` (email obligatorio/formato/≤256, contraseña obligatoria, `FullName` ≤150), `RegisterUserUseCase` (recorta email y nombre; nombre vacío → null; contraseña tal cual), `UserResponse(Id, Email, FullName)`. En infraestructura, `UserAccounts` con `UserManager` (`UserName = Email`; duplicados de Identity o de índice único → 409 "Ya existe un usuario con ese email."; errores `Password*` → campo `Password`; resto → `Email`) y `SpanishIdentityErrorDescriber` (mensajes de la política de contraseña y de email inválido en español).
+  - **Archivos:** creados `src/application/Users/IUserAccounts.cs`, `src/application/Users/Dtos/UserResponse.cs`, `src/application/Users/Commands/RegisterUserCommand.cs`, `src/application/Users/Validators/UserRules.cs`, `src/application/Users/Validators/RegisterUserCommandValidator.cs`, `src/application/Users/UseCases/RegisterUserUseCase.cs`, `src/infrastructure/Identity/UserAccounts.cs`, `src/infrastructure/Identity/SpanishIdentityErrorDescriber.cs`, `tests/UnitTests/Application/FakeUserAccounts.cs`, `tests/UnitTests/Application/RegisterUserUseCaseTests.cs`, `tests/UnitTests/Application/RegisterUserCommandValidatorTests.cs` · modificados `src/application/DependencyInjection.cs`, `src/infrastructure/DependencyInjection.cs` (incl. D-06), `src/infrastructure/Identity/ApplicationUser.cs` · eliminados ninguno
+  - **Verificaciones:**
+    - `dotnet build Agora.slnx` → `PASS` (0 advertencias, 0 errores)
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (exit 0)
+    - `dotnet test Agora.slnx --filter "FullyQualifiedName~RegisterUser"` → `PASS` (20/20)
+    - `dotnet test Agora.slnx` → `PASS` (UnitTests 77/77, IntegrationTests 1/1)
+    - Capas: `grep -rni "identity\|EntityFramework" src/domain src/application` → `PASS` (solo comentarios)
+    - Arranque de la API en Development (`ValidateOnBuild` resuelve `RegisterUserUseCase` → `IUserAccounts` → `UserManager<ApplicationUser>`) → `PASS` ("Application started", sin errores de DI)
+    - Revisor genérico (subagente) → sin críticos; 5 menores: 3 corregidos (doble mensaje con email vacío, `cancellationToken` sin usar, nombres de tests), 2 anotados (abajo)
+    - Comportamiento real de `UserAccounts` contra MySQL (creación, 409, mensajes de política) → `NOT_RUN`: no hay endpoint hasta T-04 y crear usuarios toca la base local
+  - **Limitaciones / desvíos:**
+    - Ajustes menores (fila 13): `IUserAccounts` en la raíz de `application/Users/` (puerto de D-01; no es command/caso de uso/validador/DTO); `SpanishIdentityErrorDescriber` para que los mensajes de Identity salgan en español como el resto de la API; `ApplicationUser.FullNameMaxLength` toma el valor de `UserRules.FullNameMaxLength` (una sola fuente; sin cambio de esquema).
+    - Los tests de `RegisterUserUseCase` cubren la validación, el recorte y que el error del puerto se propaga; el mapeo real de `UserAccounts` (409, campos `password`/`email`) solo se prueba manualmente en T-04 (UnitTests no referencia `infrastructure`).
+    - Con `UserName = Email`, los caracteres por defecto de Identity rechazaban emails válidos con `'`, `ñ`, tildes, etc. → D-06 b): `AllowedUserNameCharacters = string.Empty` (fila 20); verificado solo con build/tests, el registro de un email así se prueba en T-04.
+    - `UserManager` no admite `CancellationToken`: solo se comprueba la cancelación antes de crear.
+  - **Commit:** pendiente
 
 ### T-03 — Caso de uso de login y generación de JWT
 - **Estado:** `PENDING`
@@ -226,6 +246,20 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 | 6 | 2026-12-01 | T-01 | `IMPLEMENTATION` | Identity EF 9.0.23, `ApplicationUser`, `AgoraDbContext` → `IdentityDbContext`, `AddIdentityCore`, migración `AddIdentity` | Archivos del Resultado de T-01; `dotnet add package ... --version 9.0.23`; `dotnet ef migrations add AddIdentity` | — | Agente | — |
 | 7 | 2026-12-01 | T-01 | `VERIFICATION` | build `PASS` (0/0); format `PASS` (exit 0); tests `PASS` (57/57 + 1/1); capas `PASS`; revisión migración `PASS`; revisor genérico sin críticos, 3 menores; `database update` `NOT_RUN` (sin autorización) | `dotnet build Agora.slnx`; `dotnet format Agora.slnx --verify-no-changes`; `dotnet test Agora.slnx` | ver Resultado T-01 | Agente | — |
 | 8 | 2026-12-01 | T-01 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
+| 9 | 2026-12-01 | T-01 | `VERIFICATION` | El usuario informa que aplicó la migración ("ya hice la migración"); el agente lo confirma: `AddIdentity` aplicada, sin pendientes | `dotnet ef migrations list --project src/infrastructure --startup-project src/api` | `PASS` | Usuario + Agente | — |
+| 10 | 2026-12-01 | T-01 | `TASK_APPROVED` | "apruebo T-01" | — | — | Usuario | — |
+| 11 | 2026-12-01 | T-02 | `TASK_AUTHORIZED` | "sigue con T-02"; comprobaciones previas OK (plan aprobado, T-01 `APPROVED`, D-01 y D-02 aprobadas, ninguna otra tarea abierta) | — | — | Usuario | — |
+| 12 | 2026-12-01 | T-01 | `COMMIT` | El usuario hizo commit de T-01 (detectado en `git status`/`git log`); incluye también `docs/contexts/CAT-001-context.md` (cierre de CAT-001) y este contexto | `6cc74c0` — 10 archivos, +1129/−13 | — | Usuario | `6cc74c0` |
+| 13 | 2026-12-01 | T-02 | `SCOPE_CHANGE` | Menor: puerto `IUserAccounts` en la raíz de `application/Users/`; `SpanishIdentityErrorDescriber`; `ApplicationUser.FullNameMaxLength` = `UserRules.FullNameMaxLength`. Nueva decisión D-06 (caracteres permitidos en `UserName`), no bloquea T-02 | ver Resultado T-02 | — | Agente | — |
+| 14 | 2026-12-01 | T-02 | `IMPLEMENTATION` | Caso de uso de registro, puerto, implementación con `UserManager`, describer en español, tests | Archivos del Resultado de T-02 | — | Agente | — |
+| 15 | 2026-12-01 | T-02 | `VERIFICATION` | build `PASS`; format `PASS`; tests RegisterUser 18/18, suite 75/75 + 1/1; capas `PASS`; arranque de la API sin errores de DI | `dotnet build`; `dotnet format --verify-no-changes`; `dotnet test`; `dotnet run --project src/api` | `PASS` | Agente | — |
+| 16 | 2026-12-01 | T-02 | `IMPLEMENTATION` | Correcciones del revisor: `Cascade(CascadeMode.Stop)` en `UserEmail` (un solo mensaje con email vacío) + test; `ThrowIfCancellationRequested` en `UserAccounts`; tests de propagación renombrados | `UserRules.cs`, `UserAccounts.cs`, `RegisterUserUseCaseTests.cs`, `RegisterUserCommandValidatorTests.cs` | — | Agente | — |
+| 17 | 2026-12-01 | T-02 | `VERIFICATION` | build `PASS` (0/0); format `PASS`; RegisterUser 20/20; suite 77/77 + 1/1; comportamiento real contra MySQL `NOT_RUN` (→ T-04) | `dotnet build Agora.slnx`; `dotnet format Agora.slnx --verify-no-changes`; `dotnet test Agora.slnx` | ver Resultado T-02 | Agente | — |
+| 18 | 2026-12-01 | T-02 | `READY_FOR_REVIEW` | Entregada al usuario; D-06 presentada | — | — | Agente | — |
+| 19 | 2026-12-01 | — | `DECISION` | D-06 → b) ("D-06 b") | §5 | — | Usuario | — |
+| 20 | 2026-12-01 | T-02 | `IMPLEMENTATION` | D-06 aplicada dentro de T-02, como se propuso al presentarla: `options.User.AllowedUserNameCharacters = string.Empty`; comentario de `InvalidUserName` actualizado | `src/infrastructure/DependencyInjection.cs`, `src/infrastructure/Identity/SpanishIdentityErrorDescriber.cs` | — | Agente | — |
+| 21 | 2026-12-01 | T-02 | `VERIFICATION` | build `PASS` (0/0); format `PASS`; suite 77/77 + 1/1 | `dotnet build Agora.slnx`; `dotnet format Agora.slnx --verify-no-changes`; `dotnet test Agora.slnx` | `PASS` | Agente | — |
+| 22 | 2026-12-01 | T-02 | `TASK_APPROVED` | "D-06 b, apruebo T-02" (aprobación dada con D-06 b) incluida en T-02 según la propuesta de la fila 18) | — | — | Usuario | — |
 
 ## 9. Cierre
 
@@ -243,4 +277,4 @@ El contexto pasa a `COMPLETED` solo si se cumplen todas las condiciones:
 
 | Commit | Tareas |
 |---|---|
-| — | — |
+| `6cc74c0` | T-01 |

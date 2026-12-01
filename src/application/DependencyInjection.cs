@@ -1,4 +1,5 @@
 using application.Categories.UseCases;
+using application.Users.UseCases;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,6 +14,7 @@ public static class DependencyInjection
         services.AddScoped<DeleteCategoryUseCase>();
         services.AddScoped<GetCategoryByIdUseCase>();
         services.AddScoped<ListCategoriesUseCase>();
+        services.AddScoped<RegisterUserUseCase>();
 
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
 

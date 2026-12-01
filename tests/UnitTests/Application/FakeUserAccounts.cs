@@ -28,4 +28,25 @@ internal sealed class FakeUserAccounts : IUserAccounts
             : CreateError;
         return Task.FromResult(result);
     }
+
+    /// <summary>Usuario que <see cref="FindByCredentialsAsync"/> reconoce con <see cref="ValidPassword"/>.</summary>
+    public UserResponse? ExistingUser { get; set; }
+
+    public string ValidPassword { get; set; } = "Clave#1";
+
+    public string? LastFindEmail { get; private set; }
+
+    public Task<UserResponse?> FindByCredentialsAsync(
+        string email,
+        string password,
+        CancellationToken cancellationToken)
+    {
+        Calls++;
+        LastFindEmail = email;
+
+        var user = ExistingUser is not null && ExistingUser.Email == email && password == ValidPassword
+            ? ExistingUser
+            : null;
+        return Task.FromResult(user);
+    }
 }

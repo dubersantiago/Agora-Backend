@@ -4,15 +4,15 @@
 
 - **ID:** USR-001
 - **Modo:** normal (Identity/JWT, cambio de modelo en `AgoraDbContext` y migración: áreas siempre en modo normal)
-- **Estado del contexto:** `PLAN_APPROVED`
+- **Estado del contexto:** `IN_PROGRESS`
 - **Spec / brief:** sin spec — descripción del usuario (2026-12-01): "Usuarios con Identity para hacer el login, el register de un usuario y configurar Scalar para usar el token en las peticiones"
 - **Área:** `src/domain`, `src/application`, `src/infrastructure` (incl. `Persistence/Migrations`), `src/api`, `tests/UnitTests`
 - **Rama de trabajo:** `development`
 - **Creado:** 2026-12-01
 - **Última actualización:** 2026-12-01
 - **Plan aprobado por el usuario:** sí (2026-12-01, bitácora fila 3)
-- **Tarea activa:** ninguna
-- **Autorización de ejecución vigente:** ninguna
+- **Tarea activa:** T-03
+- **Autorización de ejecución vigente:** T-03 (2026-12-01, bitácora fila 24)
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 ### Estados
@@ -161,25 +161,43 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
     - Los tests de `RegisterUserUseCase` cubren la validación, el recorte y que el error del puerto se propaga; el mapeo real de `UserAccounts` (409, campos `password`/`email`) solo se prueba manualmente en T-04 (UnitTests no referencia `infrastructure`).
     - Con `UserName = Email`, los caracteres por defecto de Identity rechazaban emails válidos con `'`, `ñ`, tildes, etc. → D-06 b): `AllowedUserNameCharacters = string.Empty` (fila 20); verificado solo con build/tests, el registro de un email así se prueba en T-04.
     - `UserManager` no admite `CancellationToken`: solo se comprueba la cancelación antes de crear.
-  - **Commit:** pendiente
+  - **Commit:** `ea21444` (bitácora fila 23)
 
 ### T-03 — Caso de uso de login y generación de JWT
-- **Estado:** `PENDING`
+- **Estado:** `READY_FOR_REVIEW`
 - **Objetivo:** validar credenciales y emitir un JWT.
 - **Alcance:** `LoginCommand`, validador, `LoginUseCase`, DTO `{ accessToken, expiresAt }` (D-04); `ErrorType.Unauthorized` + `Error.Unauthorized(...)` en `Result.cs` con mensaje genérico (no revela si el email existe); puerto `ITokenGenerator` en `application` e implementación en `infrastructure` (claims `sub`, `email`, `jti`; HS256) leyendo `JWT_*` con error claro si faltan; `.env.example` con las variables nuevas; tests unitarios con fakes.
 - **Archivos previstos:** `src/application/Common/Result.cs`, `src/application/Users/**`, `src/application/DependencyInjection.cs`, `src/infrastructure/Identity/*` (token), `src/infrastructure/infrastructure.csproj` (paquete de JWT si hace falta), `src/infrastructure/DependencyInjection.cs`, `.env.example`, `tests/UnitTests/Application/*Login*`
 - **Dependencias:** T-02
 - **Decisiones requeridas:** D-01, D-03, D-04
 - **Criterios de aceptación:**
-  - [ ] Credenciales correctas → token y fecha de expiración.
-  - [ ] Email inexistente o contraseña incorrecta → mismo `Error` `Unauthorized`.
-  - [ ] Campos vacíos → `Error` de validación.
-  - [ ] Falta `JWT_SECRET` (o tiene <32 caracteres) → la app falla al iniciar con un mensaje que apunta a `.env.example`.
+  - [ ] Credenciales correctas → token y fecha de expiración. — Caso de uso `PASS` (tests) y token real `PASS` (programa de prueba); verificación de credenciales contra Identity/MySQL `NOT_RUN` → prueba manual en T-04.
+  - [x] Email inexistente o contraseña incorrecta → mismo `Error` `Unauthorized`.
+  - [x] Campos vacíos → `Error` de validación.
+  - [x] Falta `JWT_SECRET` (o tiene <32 caracteres) → la app falla al iniciar con un mensaje que apunta a `.env.example`.
 - **Verificaciones requeridas:**
-  - [ ] `dotnet build Agora.slnx`
-  - [ ] `dotnet format Agora.slnx --verify-no-changes`
-  - [ ] `dotnet test Agora.slnx --filter "FullyQualifiedName~Login"`
-- **Resultado:** pendiente.
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes`
+  - [x] `dotnet test Agora.slnx --filter "FullyQualifiedName~Login"`
+- **Resultado:**
+  - **Hecho:** `ErrorType.Unauthorized` + `Error.Unauthorized`; `IUserAccounts.FindByCredentialsAsync` (usuario o `null`, sin distinguir la causa); puerto `ITokenGenerator`; `LoginCommand`, `LoginCommandValidator` (solo campos obligatorios), `LoginUseCase` (recorta el email, no la contraseña; credenciales inválidas → 401 "Email o contraseña incorrectos."), `LoginResponse(AccessToken, ExpiresAt)`. En infraestructura: `JwtSettings.FromConfiguration` (lee `JWT_SECRET` ≥32, `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_EXPIRATION_MINUTES` opcional = 60; falla al iniciar con mensaje claro), `JwtTokenGenerator` (HS256, claims `sub`/`email`/`jti`, `iss`/`aud`, `iat`/`nbf`/`exp` truncados a segundos), `UserAccounts.FindByCredentialsAsync` con `FindByEmailAsync` + `CheckPasswordAsync` y hash ficticio cuando el email no existe (iguala tiempos). Paquete `Microsoft.IdentityModel.JsonWebTokens` 8.23.0. Variables en `.env.example` (`JWT_SECRET` vacío a propósito).
+  - **Archivos:** creados `src/application/Users/ITokenGenerator.cs`, `src/application/Users/Dtos/LoginResponse.cs`, `src/application/Users/Commands/LoginCommand.cs`, `src/application/Users/Validators/LoginCommandValidator.cs`, `src/application/Users/UseCases/LoginUseCase.cs`, `src/infrastructure/Identity/JwtSettings.cs`, `src/infrastructure/Identity/JwtTokenGenerator.cs`, `tests/UnitTests/Application/FakeTokenGenerator.cs`, `tests/UnitTests/Application/LoginUseCaseTests.cs`, `tests/UnitTests/Application/LoginCommandValidatorTests.cs` · modificados `src/application/Common/Result.cs`, `src/application/Users/IUserAccounts.cs`, `src/application/DependencyInjection.cs`, `src/infrastructure/infrastructure.csproj`, `src/infrastructure/Identity/UserAccounts.cs`, `src/infrastructure/DependencyInjection.cs`, `.env.example`, `tests/UnitTests/Application/FakeUserAccounts.cs` · eliminados ninguno
+  - **Verificaciones:**
+    - `dotnet build Agora.slnx` → `PASS` (0 advertencias, 0 errores)
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (exit 0)
+    - `dotnet test Agora.slnx --filter "FullyQualifiedName~Login"` → `PASS` (11/11)
+    - `dotnet test Agora.slnx` → `PASS` (UnitTests 88/88, IntegrationTests 1/1)
+    - Arranque sin `JWT_*` (el `.env` actual) → `PASS`: `InvalidOperationException: Falta la variable de configuración 'JWT_SECRET'. Revisa tu archivo .env (ver .env.example).`
+    - Arranque con `JWT_SECRET=corto` → `PASS`: `JWT_SECRET debe tener al menos 32 caracteres. Revisa tu archivo .env (ver .env.example).`
+    - Arranque con `JWT_*` completas (por variables de entorno) → `PASS`: "Application started" (DI de `LoginUseCase`, `ITokenGenerator` resuelta)
+    - Token real (programa desechable en el scratchpad que usa `JwtTokenGenerator` y valida con `JsonWebTokenHandler`) → `PASS`: válido, `alg=HS256`, `sub` = id, `email`, `jti`, `ExpiresAt` UTC a 60 min e igual al `exp`; con otra clave no valida
+    - Revisor genérico (subagente) → sin críticos; 5 menores: 4 corregidos (enumeración por tiempos, `expiresAt` vs `exp`, secreto de ejemplo utilizable, test de contraseña sin recortar) y 1 cubierto con las pruebas de arranque y token de arriba
+    - `FindByCredentialsAsync` contra Identity/MySQL → `NOT_RUN` (sin endpoint hasta T-04)
+  - **Limitaciones / desvíos:**
+    - Ajustes menores (fila 25): `ITokenGenerator` en la raíz de `application/Users/` como `IUserAccounts`; `TimeProvider.System` registrado para el generador; hash ficticio en el login fallido; `JWT_SECRET` vacío en `.env.example`.
+    - **Tu `.env` no tiene las variables `JWT_*`: la API (y `dotnet ef`) no arrancan hasta agregarlas.**
+    - El login sigue revelando si un email existe a través del 409 del registro público (D-02); el hash ficticio solo evita hacerlo por tiempos.
+  - **Commit:** pendiente
 
 ### T-04 — Autenticación JWT en la API y `AuthController`
 - **Estado:** `PENDING`
@@ -260,6 +278,14 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 | 20 | 2026-12-01 | T-02 | `IMPLEMENTATION` | D-06 aplicada dentro de T-02, como se propuso al presentarla: `options.User.AllowedUserNameCharacters = string.Empty`; comentario de `InvalidUserName` actualizado | `src/infrastructure/DependencyInjection.cs`, `src/infrastructure/Identity/SpanishIdentityErrorDescriber.cs` | — | Agente | — |
 | 21 | 2026-12-01 | T-02 | `VERIFICATION` | build `PASS` (0/0); format `PASS`; suite 77/77 + 1/1 | `dotnet build Agora.slnx`; `dotnet format Agora.slnx --verify-no-changes`; `dotnet test Agora.slnx` | `PASS` | Agente | — |
 | 22 | 2026-12-01 | T-02 | `TASK_APPROVED` | "D-06 b, apruebo T-02" (aprobación dada con D-06 b) incluida en T-02 según la propuesta de la fila 18) | — | — | Usuario | — |
+| 23 | 2026-12-01 | T-02 | `COMMIT` | Commit de T-02 detectado en `git log` | `ea21444` — 15 archivos, +477/−19 | — | Usuario | `ea21444` |
+| 24 | 2026-12-01 | T-03 | `TASK_AUTHORIZED` | "sigue con T-03"; comprobaciones previas OK (T-02 `APPROVED`, D-01/D-03/D-04 aprobadas, ninguna otra tarea abierta) | — | — | Usuario | — |
+| 25 | 2026-12-01 | T-03 | `SCOPE_CHANGE` | Menor: `ITokenGenerator` en la raíz de `application/Users/`; `TimeProvider.System` en DI; hash ficticio en login fallido; `JWT_SECRET` vacío en `.env.example` | ver Resultado T-03 | — | Agente | — |
+| 26 | 2026-12-01 | T-03 | `IMPLEMENTATION` | Login, `ErrorType.Unauthorized`, puertos, `JwtSettings`, `JwtTokenGenerator`, `FindByCredentialsAsync`, `.env.example`, tests | Archivos del Resultado de T-03; `dotnet add package Microsoft.IdentityModel.JsonWebTokens --version 8.23.0` | — | Agente | — |
+| 27 | 2026-12-01 | T-03 | `VERIFICATION` | build `PASS`; format `PASS`; Login 10/10; suite 87/87 + 1/1; arranque sin JWT / secreto corto / completo `PASS`; token real `PASS` | `dotnet build`; `dotnet format --verify-no-changes`; `dotnet test`; `dotnet run --project src/api`; programa en scratchpad | `PASS` | Agente | — |
+| 28 | 2026-12-01 | T-03 | `IMPLEMENTATION` | Correcciones del revisor: hash ficticio, `now` truncado a segundos, `JWT_SECRET=` vacío, test `PasswordIsNotTrimmed` | `UserAccounts.cs`, `JwtTokenGenerator.cs`, `.env.example`, `LoginUseCaseTests.cs` | — | Agente | — |
+| 29 | 2026-12-01 | T-03 | `VERIFICATION` | build `PASS` (0/0); format `PASS`; Login 11/11; suite 88/88 + 1/1; token: `ExpiresAt` == `exp` exacto; `FindByCredentialsAsync` real `NOT_RUN` (→ T-04) | `dotnet build Agora.slnx`; `dotnet format Agora.slnx --verify-no-changes`; `dotnet test Agora.slnx`; programa en scratchpad | ver Resultado T-03 | Agente | — |
+| 30 | 2026-12-01 | T-03 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
 
 ## 9. Cierre
 
@@ -278,3 +304,4 @@ El contexto pasa a `COMPLETED` solo si se cumplen todas las condiciones:
 | Commit | Tareas |
 |---|---|
 | `6cc74c0` | T-01 |
+| `ea21444` | T-02 |

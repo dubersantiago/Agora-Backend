@@ -18,4 +18,10 @@ public interface IUserAccounts
         string password,
         string? fullName,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Devuelve el usuario si el email existe y la contraseña es correcta; si no, <c>null</c> (sin distinguir
+    /// cuál de las dos falló).
+    /// </summary>
+    Task<UserResponse?> FindByCredentialsAsync(string email, string password, CancellationToken cancellationToken);
 }

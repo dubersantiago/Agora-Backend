@@ -15,6 +15,7 @@ public static class DependencyInjection
         services.AddScoped<GetCategoryByIdUseCase>();
         services.AddScoped<ListCategoriesUseCase>();
         services.AddScoped<RegisterUserUseCase>();
+        services.AddScoped<LoginUseCase>();
 
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
 

@@ -12,6 +12,10 @@ public sealed class UserAccounts(UserManager<ApplicationUser> userManager) : IUs
     private const string EmailField = "Email";
     private const string PasswordField = "Password";
 
+    // Hash con el mismo algoritmo y costo que el hasher por defecto, para igualar el tiempo del login fallido.
+    private static readonly string DummyPasswordHash =
+        new PasswordHasher<ApplicationUser>().HashPassword(new ApplicationUser(), Guid.NewGuid().ToString());
+
     public async Task<Result<UserResponse>> CreateAsync(
         string email,
         string password,
@@ -40,6 +44,29 @@ public sealed class UserAccounts(UserManager<ApplicationUser> userManager) : IUs
         return result.Succeeded
             ? new UserResponse(user.Id, user.Email!, user.FullName)
             : ToError(result.Errors);
+    }
+
+    public async Task<UserResponse?> FindByCredentialsAsync(
+        string email,
+        string password,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var user = await userManager.FindByEmailAsync(email);
+        if (user is null)
+        {
+            // Se calcula un hash igual: sin esto, responder más rápido delataría que el email no está registrado.
+            userManager.PasswordHasher.VerifyHashedPassword(new ApplicationUser(), DummyPasswordHash, password);
+            return null;
+        }
+
+        if (!await userManager.CheckPasswordAsync(user, password))
+        {
+            return null;
+        }
+
+        return new UserResponse(user.Id, user.Email!, user.FullName);
     }
 
     private static Error DuplicateEmail() => Error.Conflict("Ya existe un usuario con ese email.");

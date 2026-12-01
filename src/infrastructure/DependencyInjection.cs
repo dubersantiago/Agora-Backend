@@ -39,6 +39,11 @@ public static class DependencyInjection
 
         services.AddScoped<IUserAccounts, UserAccounts>();
 
+        // Se lee aquí para que la app falle al iniciar si faltan las variables JWT_* (igual que las MYSQL_*).
+        services.AddSingleton(JwtSettings.FromConfiguration(configuration));
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<ITokenGenerator, JwtTokenGenerator>();
+
         return services;
     }
 

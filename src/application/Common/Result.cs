@@ -5,6 +5,7 @@ public enum ErrorType
     Validation,
     NotFound,
     Conflict,
+    Unauthorized,
 }
 
 /// <summary>
@@ -19,6 +20,8 @@ public sealed record Error(
     public static Error NotFound(string message) => new(ErrorType.NotFound, message);
 
     public static Error Conflict(string message) => new(ErrorType.Conflict, message);
+
+    public static Error Unauthorized(string message) => new(ErrorType.Unauthorized, message);
 
     public static Error Validation(IReadOnlyDictionary<string, string[]> errors) =>
         new(ErrorType.Validation, "Uno o más campos no son válidos.", errors);

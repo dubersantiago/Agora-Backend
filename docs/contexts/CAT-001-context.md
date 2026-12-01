@@ -4,15 +4,15 @@
 
 - **ID:** CAT-001
 - **Modo:** normal (incluye migración y cambio de modelo en `AgoraDbContext`: área siempre en modo normal)
-- **Estado del contexto:** `IN_PROGRESS`
+- **Estado del contexto:** `COMPLETED` (2026-12-01, bitácora fila 96)
 - **Spec / brief:** sin spec — descripción del usuario ("crear un CRUD de categorías") + respuestas del usuario del 2026-11-30
 - **Área:** `src/domain`, `src/application`, `src/infrastructure` (incl. `Persistence/Migrations`), `src/api`, `tests/UnitTests`
 - **Rama de trabajo:** `development`
 - **Creado:** 2026-11-30
 - **Última actualización:** 2026-12-01
 - **Plan aprobado por el usuario:** sí para T-01 a T-05 (2026-11-30, bitácora fila 5; plan ajustado: filas 25 y 48); ampliación T-06 a T-09: sí (2026-12-01, fila 56)
-- **Tarea activa:** T-09 (`READY_FOR_REVIEW`)
-- **Autorización de ejecución vigente:** T-09 (2026-12-01, bitácora fila 88)
+- **Tarea activa:** ninguna
+- **Autorización de ejecución vigente:** ninguna
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 ### Estados
@@ -410,7 +410,7 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
     - Sin tests automáticos del handler (no hay tests de API, D-07).
     - La base local había perdido la migración `AddCategories`; la aplicó el usuario.
     - Sin aplicar: reescritura de legibilidad con `if (exception is DomainException)` propuesta al usuario, sin respuesta.
-  - **Commit:** `8740d6e` (bitácora fila 71); `DomainException.cs` (comentario de la fila 66) quedó fuera de ese commit.
+  - **Commit:** `8740d6e` (bitácora fila 71); el comentario de `DomainException.cs` (fila 66) entró en `9e999c9` (fila 94).
 
 ### T-07 — Claves de errores de validación en camelCase
 - **Estado:** `APPROVED` (2026-12-01, bitácora fila 87)
@@ -453,7 +453,7 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
     - La respuesta declara solo `application/problem+json` (la de MVC añadía `application/problem+xml`); sin formateadores XML registrados, no cambia nada observable.
     - Sin tocar (revisión de mensajes pendiente, fila 66): mensajes de binding de MVC en inglés y con nombres de tipos internos; clave `request` ("The request field is required.") en todo error de binding del cuerpo; clave `""` en errores de la raíz.
     - Sin tests automáticos (no hay tests de API, D-07). Datos de prueba borrados.
-  - **Commit:** pendiente.
+  - **Commit:** `9e999c9` (bitácora fila 94; segunda entrega, D-16). La primera entrega no llegó a commit (revertida).
 
 ### T-08 — Campos obligatorios en el documento OpenAPI
 - **Estado:** `DESCOPED` (2026-12-01, bitácora fila 83: el usuario la descarta por sobreingeniería; cambios revertidos)
@@ -474,7 +474,7 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 - **Resultado:** —
 
 ### T-09 — Concurrencia en Update y Delete
-- **Estado:** `READY_FOR_REVIEW` (2026-12-01, bitácora fila 92)
+- **Estado:** `APPROVED` (2026-12-01, bitácora fila 93)
 - **Objetivo:** que una categoría borrada por otra petición entre la lectura y el guardado responda 404 y no 500 (riesgo del revisor de T-04, §7).
 - **Alcance (según D-15 = a):** excepción de dominio nueva en `domain/Categories/` (como `CategoryNameConflictException`); `CategoryRepository.SaveChangesAsync` traduce `DbUpdateConcurrencyException` a esa excepción; `UpdateCategoryUseCase` y `DeleteCategoryUseCase` la capturan y devuelven `CategoryErrors.NotFound(id)`; tests unitarios de ambos casos de uso. Con D-15 = b o c: replanificar (b exige migración, zona sensible).
 - **Archivos previstos:** `src/domain/Categories/<excepción>.cs` (nuevo), `src/infrastructure/Persistence/Repositories/CategoryRepository.cs`, `src/application/Categories/UseCases/UpdateCategoryUseCase.cs`, `DeleteCategoryUseCase.cs`, `tests/UnitTests/Application/{UpdateCategoryUseCaseTests,DeleteCategoryUseCaseTests,FakeCategoryRepository}.cs`.
@@ -509,7 +509,7 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
     - Dos PUT simultáneos sobre la misma categoría: gana el último, sin aviso (fuera de D-15 = a).
     - (Revisor) La traducción asume que MySqlConnector cuenta filas encontradas (por defecto). Si se añadiera `UseAffectedRows=true` a la cadena de conexión, un PUT sin cambios podría dar un 404 falso.
     - Datos de prueba borrados (`Categories` vacía).
-  - **Commit:** pendiente.
+  - **Commit:** `9e999c9` (bitácora fila 94).
 
 ## 7. Impacto y riesgos
 
@@ -631,16 +631,20 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 | 90 | 2026-12-01 | T-09 | `VERIFICATION` | build 0/0 · format exit 0 · tests 57/57 + 1/1 · HTTP: DELETE simultáneos 1×204 + 19×404 (×5), PUT+DELETE simultáneos sin 500 · arnés con dos `DbContext` contra MySQL → `CategoryNotFoundException` en Remove y Update (`PASS`). | — | ver Resultado de T-09 | Agente | — |
 | 91 | 2026-12-01 | T-09 | `VERIFICATION` | Revisor genérico → 0 críticos, 0 menores; observación sobre `UseAffectedRows` anotada en Limitaciones (`PASS`). | — | — | Agente | — |
 | 92 | 2026-12-01 | T-09 | `READY_FOR_REVIEW` | T-09 entregada para revisión. Sin commit: archivos de T-09, `CategoriesController.cs` (T-07), `DomainException.cs` (T-06) y el contexto. | `docs/contexts/CAT-001-context.md` | — | Agente | — |
+| 93 | 2026-12-01 | T-09 | `TASK_APPROVED` | Usuario: "apruebo T-09". T-09 → `APPROVED`. | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 94 | 2026-12-01 | T-06, T-07, T-09 | `COMMIT` | Usuario: "ya hice el commit". `9e999c9` (2026-12-01): T-09 (`CategoryNotFoundException`, `ICategoryRepository`, `CategoryRepository`, Update/Delete, tests), T-07 (`CategoriesController.cs`, D-16), comentario de `DomainException.cs` (T-06, fila 66) y el contexto (11 archivos, +210/−41). Working tree limpio. | `git show --stat 9e999c9` | — | Usuario | `9e999c9` |
+| 95 | 2026-12-01 | — | `VERIFICATION` | Verificación global de cierre: `dotnet build Agora.slnx` → exit 0, 0 advertencias, 0 errores (`PASS`) · `dotnet test Agora.slnx` → UnitTests 57/57, IntegrationTests 1/1 (`PASS`). | `dotnet build Agora.slnx && dotnet test Agora.slnx` | `PASS` | Agente | — |
+| 96 | 2026-12-01 | — | `CLOSURE` | Condiciones de cierre cumplidas: T-01 a T-07 y T-09 `APPROVED`, T-08 `DESCOPED` por decisión del usuario (fila 83); sin `CHANGES_REQUESTED` ni decisiones `PENDING`; verificación global `PASS` (fila 95); sin excepciones aceptadas; commits registrados. Contexto → `COMPLETED`. Esta fila y las 93-96 quedan sin commit. | `docs/contexts/CAT-001-context.md` | — | Agente | — |
 
 ## 9. Cierre
 
 El contexto pasa a `COMPLETED` solo si se cumplen todas las condiciones:
 
-- [ ] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario.
-- [ ] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`.
-- [ ] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx`.
-- [ ] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora.
-- [ ] La bitácora está al día.
+- [x] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario.
+- [x] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`.
+- [x] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx`.
+- [x] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora.
+- [x] La bitácora está al día.
 
 **Excepciones aceptadas:** ninguna
 
@@ -653,3 +657,8 @@ El contexto pasa a `COMPLETED` solo si se cumplen todas las condiciones:
 | `0d2c8aa` | T-03 |
 | `a8bb07e` | T-04, T-05 |
 | `8740d6e` | T-06 |
+| `9e999c9` | T-06 (comentario de `DomainException`), T-07, T-09 |
+
+**Resumen final:** CRUD de categorías en `/api/categories` (dominio con invariantes, migración `AddCategories`, casos de uso con FluentValidation y `Result`, repositorio EF Core, controller con ProblemDetails). Ampliación: manejo global de excepciones (`DomainException` → 400, resto → 500 genérico; 404/405 de ruta con ProblemDetails), claves de errores de FluentValidation en camelCase y 404 en vez de 500 cuando una categoría desaparece durante Update/Delete. T-08 (campos obligatorios en OpenAPI) descartada por sobreingeniería.
+
+**Pendiente fuera de este contexto (anotado en §7):** revisar los mensajes de error (binding de MVC en inglés y con nombres de tipos, claves `request` y `""`); 400 de `DomainException` sin `errors` (otra actividad); en el OpenAPI `description` figura como obligatoria y `name`/`isActive` como nullable; dos PUT simultáneos: gana el último.

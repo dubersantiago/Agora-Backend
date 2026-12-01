@@ -1,4 +1,5 @@
 using domain.Categories;
+using infrastructure.Identity;
 using infrastructure.Persistence;
 using infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,15 @@ public static class DependencyInjection
             options.UseMySql(connectionString, ServerVersion));
 
         services.AddScoped<ICategoryRepository, CategoryRepository>();
+
+        // Identity sin cookies ni UI: la API autentica con JWT (USR-001). Política de contraseña por defecto,
+        // email único y sin bloqueo por intentos fallidos (D-03).
+        services.AddIdentityCore<ApplicationUser>(options =>
+            {
+                options.User.RequireUniqueEmail = true;
+                options.Lockout.AllowedForNewUsers = false;
+            })
+            .AddEntityFrameworkStores<AgoraDbContext>();
 
         return services;
     }

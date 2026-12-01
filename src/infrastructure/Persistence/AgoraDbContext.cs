@@ -1,14 +1,20 @@
 using domain.Categories;
+using infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace infrastructure.Persistence;
 
-public class AgoraDbContext(DbContextOptions<AgoraDbContext> options) : DbContext(options)
+/// <summary>Incluye las tablas de ASP.NET Core Identity (AspNet*) con claves <see cref="Guid"/> (USR-001).</summary>
+public class AgoraDbContext(DbContextOptions<AgoraDbContext> options)
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<Category> Categories => Set<Category>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Primero el modelo de Identity; después las configuraciones propias pueden ajustarlo.
         base.OnModelCreating(modelBuilder);
 
         // Aplica todas las clases IEntityTypeConfiguration<T> de este ensamblado.

@@ -75,14 +75,6 @@ public class CategoryTests
     }
 
     [Fact]
-    public void Create_Inactive_SetsIsActiveFalse()
-    {
-        var category = Category.Create("Libros", null, isActive: false);
-
-        Assert.False(category.IsActive);
-    }
-
-    [Fact]
     public void Create_GeneratesDifferentIds()
     {
         var first = Category.Create("Libros", null);
@@ -159,12 +151,15 @@ public class CategoryTests
     [Fact]
     public void Activate_WhenInactive_SetsActiveAndUpdatedAt()
     {
-        var category = Category.Create("Libros", null, isActive: false);
+        var category = Category.Create("Libros", null);
+        category.Deactivate();
+        var deactivatedAt = category.UpdatedAt!.Value;
+        WaitForClockToPass(deactivatedAt);
 
         category.Activate();
 
         Assert.True(category.IsActive);
-        Assert.NotNull(category.UpdatedAt);
+        Assert.True(category.UpdatedAt > deactivatedAt);
     }
 
     [Fact]
@@ -179,13 +174,21 @@ public class CategoryTests
     }
 
     [Fact]
-    public void Deactivate_WhenAlreadyInactive_DoesNotSetUpdatedAt()
+    public void Deactivate_WhenAlreadyInactive_DoesNotChangeUpdatedAt()
     {
-        var category = Category.Create("Libros", null, isActive: false);
+        var category = Category.Create("Libros", null);
+        category.Deactivate();
+        var deactivatedAt = category.UpdatedAt!.Value;
+        WaitForClockToPass(deactivatedAt);
 
         category.Deactivate();
 
         Assert.False(category.IsActive);
-        Assert.Null(category.UpdatedAt);
+        Assert.Equal(deactivatedAt, category.UpdatedAt);
     }
+
+    // Category usa DateTime.UtcNow: esperar a que el reloj avance garantiza que un Touch() posterior
+    // deje una fecha distinta (D-11 impide crear inactivas con UpdatedAt nulo).
+    private static void WaitForClockToPass(DateTime moment) =>
+        SpinWait.SpinUntil(() => DateTime.UtcNow > moment);
 }

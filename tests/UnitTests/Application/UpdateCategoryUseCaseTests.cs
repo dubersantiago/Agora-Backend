@@ -36,7 +36,8 @@ public class UpdateCategoryUseCaseTests
     [Fact]
     public async Task ReactivatesInactiveCategory()
     {
-        var category = Category.Create("Libros", null, isActive: false);
+        var category = Category.Create("Libros", null);
+        category.Deactivate();
         _repository.Seed(category);
 
         var result = await _useCase.ExecuteAsync(new UpdateCategoryCommand(category.Id, "Libros", null, true));

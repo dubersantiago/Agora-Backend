@@ -15,7 +15,7 @@ public class CategoryValidatorsTests
     [InlineData(null)]
     public void Create_BlankName_IsInvalid(string? name)
     {
-        var result = _createValidator.Validate(new CreateCategoryCommand(name!, null, null));
+        var result = _createValidator.Validate(new CreateCategoryCommand(name!, null));
 
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, error => error.PropertyName == nameof(CreateCategoryCommand.Name));
@@ -26,7 +26,7 @@ public class CategoryValidatorsTests
     {
         var name = new string('a', Category.NameMaxLength + 1);
 
-        var result = _createValidator.Validate(new CreateCategoryCommand(name, null, null));
+        var result = _createValidator.Validate(new CreateCategoryCommand(name, null));
 
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, error => error.PropertyName == nameof(CreateCategoryCommand.Name));
@@ -37,7 +37,7 @@ public class CategoryValidatorsTests
     {
         var name = $"  {new string('a', Category.NameMaxLength)}  ";
 
-        var result = _createValidator.Validate(new CreateCategoryCommand(name, null, null));
+        var result = _createValidator.Validate(new CreateCategoryCommand(name, null));
 
         Assert.True(result.IsValid);
     }
@@ -47,21 +47,10 @@ public class CategoryValidatorsTests
     {
         var description = new string('a', Category.DescriptionMaxLength + 1);
 
-        var result = _createValidator.Validate(new CreateCategoryCommand("Libros", description, null));
+        var result = _createValidator.Validate(new CreateCategoryCommand("Libros", description));
 
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, error => error.PropertyName == nameof(CreateCategoryCommand.Description));
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Create_IsActiveIsOptional(bool? isActive)
-    {
-        var result = _createValidator.Validate(new CreateCategoryCommand("Libros", null, isActive));
-
-        Assert.True(result.IsValid);
     }
 
     [Fact]

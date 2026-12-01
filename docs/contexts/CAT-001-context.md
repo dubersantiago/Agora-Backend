@@ -11,8 +11,8 @@
 - **Creado:** 2026-11-30
 - **Última actualización:** 2026-11-30
 - **Plan aprobado por el usuario:** sí (2026-11-30, bitácora fila 5; plan ajustado: fila 25)
-- **Tarea activa:** T-03
-- **Autorización de ejecución vigente:** T-03 (2026-11-30, bitácora fila 26)
+- **Tarea activa:** T-05
+- **Autorización de ejecución vigente:** T-05 (2026-11-30, bitácora fila 40)
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 ### Estados
@@ -64,7 +64,7 @@ Exponer en la API una administración de categorías: crear, listar, obtener por
     |---|---|---|---|
     | `GET` | `/api/categories` | — | 200 lista |
     | `GET` | `/api/categories/{id}` | — | 200 · 404 |
-    | `POST` | `/api/categories` | `{ name, description?, isActive? }` (isActive por defecto `true`) | 201 + `Location` · 400 · 409 |
+    | `POST` | `/api/categories` | `{ name, description? }` (siempre se crea activa; antes `isActive?`, cambiado por D-11) | 201 + `Location` · 400 · 409 |
     | `PUT` | `/api/categories/{id}` | `{ name, description?, isActive }` | 200 · 400 · 404 · 409 |
     | `DELETE` | `/api/categories/{id}` | — | 204 · 404 |
 
@@ -98,6 +98,7 @@ Exponer en la API una administración de categorías: crear, listar, obtener por
 | D-08 | Fechas UTC al leer de MySQL (Pomelo devuelve `Kind = Unspecified`) | a) `ValueConverter` en `CategoryConfiguration` con `DateTime.SpecifyKind(v, DateTimeKind.Utc)` al leer · b) no resolverlo ahora | a) no cambia tipo de columna ni SQL; queda en T-02 | a) | T-02 | `APPROVED` | 2026-11-30 | Usuario |
 | D-09 | Regla de nombre duplicado frente a acentos (`Name` quedó en `utf8mb4_0900_ai_ci`, verificado en fila 18) | a) aceptar: duplicado = mismo nombre sin distinguir mayúsculas ni acentos · b) distinguir acentos (collation `_as_ci` + migración nueva, replanificar) | a) coincide con lo que ya aplica la base, sin cambios de esquema | a) | T-03, T-04 | `APPROVED` | 2026-11-30 | Usuario |
 | D-10 | Arquitectura de `application` (reemplaza a D-05 en quién valida) | a) servicio `CategoryService` con varios métodos · b) interfaz de repositorio en `domain`; un caso de uso por operación (clase concreta, un solo `ExecuteAsync`); carpetas por tipo `Commands/`, `UseCases/`, `Validators/`, `Dtos/`; commands solo para Create/Update, Get/List/Delete con parámetros simples; requests HTTP en `src/api` convertidos en commands; FluentValidation sobre los commands, invocado por cada caso de uso; invariantes del dominio como segunda barrera | b) pedida por el usuario | b) | T-03, T-04, T-05 | `APPROVED` | 2026-11-30 | Usuario |
+| D-11 | `isActive` al crear (fila 45) | a) solo quitarlo del request HTTP · b) quitarlo del request y de `CreateCategoryCommand` · c) b + quitar el parámetro `isActive` de `Category.Create` | b) contrato limpio sin tocar el dominio | c) toda categoría nace activa; se quita de API, application y dominio | T-05 (retoca código de T-01 y T-03) | `APPROVED` | 2026-11-30 | Usuario |
 
 Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 
@@ -208,7 +209,7 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
   - **Commit:** `6303970` (bitácora fila 27).
 
 ### T-03 — Casos de uso en `application`
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-11-30, bitácora fila 32)
 - **Objetivo:** lógica de crear, listar, obtener, actualizar y eliminar, independiente de EF.
 - **Alcance (ajustado por D-10, fila 25):**
   - `domain/Categories/`: `ICategoryRepository` (`ListAsync(bool? isActive)`, `GetByIdAsync`, `NameExistsAsync(name, excludeId)`, `Add`, `Remove`, `SaveChangesAsync`) y `CategoryNameConflictException` (la lanza el repositorio al chocar con el índice único).
@@ -261,44 +262,104 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
     - Revisor, menor (corregido): `GetByIdAsync` lo usan Update/Delete para modificar y guardar; si T-04 lo implementa con `AsNoTracking`, la actualización respondería 200 sin guardar. Documentado en el `<summary>` de `ICategoryRepository.GetByIdAsync` y anotado en §7 para T-04.
     - Revisor, preexistente: `dotnet format` falla por `src/api/Program.cs` (ya en `_config.md`); no se toca en T-03.
     - El filtro `FullyQualifiedName~Category` no incluye `ListCategoriesUseCaseTests` (dice "Categories"); se cubrió con la suite completa.
-  - **Commit:** pendiente.
+  - **Commit:** `0d2c8aa` (bitácora fila 33).
 
 ### T-04 — Repositorio EF Core
-- **Estado:** `PENDING`
+- **Estado:** `APPROVED` (2026-11-30, bitácora fila 39)
 - **Objetivo:** implementar `domain.Categories.ICategoryRepository` sobre `AgoraDbContext`.
 - **Alcance:** `CategoryRepository` (consultas de lectura con `AsNoTracking`, existencia de nombre, alta, guardado, borrado); traducir la violación del índice único (carrera entre dos altas) a `CategoryNameConflictException` (`domain`, D-10); registro en `AddInfrastructure`.
 - **Archivos previstos:** `src/infrastructure/Persistence/Repositories/CategoryRepository.cs` (nuevo), `src/infrastructure/DependencyInjection.cs`.
 - **Dependencias:** T-02, T-03
 - **Decisiones requeridas:** ninguna
 - **Criterios de aceptación:**
-  - [ ] El repositorio queda registrado como scoped.
-  - [ ] Ninguna clase fuera de `infrastructure` usa `AgoraDbContext`.
+  - [x] El repositorio queda registrado como scoped.
+  - [x] Ninguna clase fuera de `infrastructure` usa `AgoraDbContext`.
 - **Verificaciones requeridas:**
-  - [ ] `dotnet build Agora.slnx`
-  - [ ] `dotnet format Agora.slnx --verify-no-changes`
-  - [ ] `dotnet test Agora.slnx` (regresión)
-  - [ ] Revisor genérico de `sdd-verificacion`
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes`
+  - [x] `dotnet test Agora.slnx` (regresión)
+  - [x] Revisor genérico de `sdd-verificacion`
   - [ ] Sin test automático propio (D-07 = a): se cubre con la prueba manual de T-05.
-- **Resultado:** pendiente.
+- **Resultado:**
+  - **Hecho:** `CategoryRepository` implementa `domain.Categories.ICategoryRepository`: `ListAsync` (`AsNoTracking`, filtro `isActive`, orden por `Name`), `GetByIdAsync` (con seguimiento, como exige el contrato), `NameExistsAsync` (`AsNoTracking`; compara en MySQL con la collation de la columna, D-09; `excludeId` opcional), `Add`, `Remove`, `SaveChangesAsync` (traduce `DbUpdateException` con `MySqlException` `DuplicateKeyEntry` (1062) a `CategoryNameConflictException`). Registrado scoped en `AddInfrastructure`.
+  - **Archivos:**
+    - Creados: `src/infrastructure/Persistence/Repositories/CategoryRepository.cs`
+    - Modificados: `src/infrastructure/DependencyInjection.cs` (registro + `using`)
+  - **Verificaciones:**
+
+    | Criterio / verificación | Comprobación | Resultado |
+    |---|---|---|
+    | Registro scoped | `DependencyInjection.cs`: `AddScoped<ICategoryRepository, CategoryRepository>()`; confirmado por el revisor | `PASS` |
+    | `AgoraDbContext` solo en `infrastructure` | `grep -rln "AgoraDbContext" src tests` → solo archivos de `src/infrastructure/` | `PASS` |
+    | `dotnet build Agora.slnx` | exit 0; 0 advertencias, 0 errores | `PASS` |
+    | `dotnet format Agora.slnx --verify-no-changes` | solo `Program.cs(39,28)` y `(42,11)` (preexistente, `_config.md`) | `NOT_RUN` (falla preexistente conocida) |
+    | `dotnet test Agora.slnx` | UnitTests 60/60, IntegrationTests 1/1 | `PASS` |
+    | Revisor genérico | 0 críticos, 1 menor (hueco de contrato, fuera de alcance) | `PASS` |
+    | Comportamiento contra MySQL (SQL de `NameExistsAsync`, error 1062 → conflicto) | sin test automático (D-07) | `NOT_RUN` (se cubre en la prueba manual de T-05) |
+  - **Limitaciones / desvíos:**
+    - Ajuste menor: `ListAsync` ordena por `Name` (el plan no fijaba orden; da un listado determinista) (fila 35).
+    - Revisor, fuera de alcance: si la fila se borra o cambia entre `GetByIdAsync` y `SaveChangesAsync`, EF lanza `DbUpdateConcurrencyException`, que no se traduce y daría 500 en lugar de 404. El contrato no cubre el caso. Anotado en §7; decidir en T-05 o aparte.
+  - **Commit:** pendiente.
 
 ### T-05 — `CategoriesController` y registro en la API
-- **Estado:** `PENDING`
+- **Estado:** `READY_FOR_REVIEW` (segunda entrega, fila 51)
 - **Objetivo:** exponer el CRUD por HTTP.
-- **Alcance:** requests HTTP `CreateCategoryRequest`/`UpdateCategoryRequest` en `src/api/Contracts/Categories/` que el controller convierte en commands (el `id` de la ruta va al `UpdateCategoryCommand`) (D-10); `CategoriesController` (`[ApiController]`, ruta según D-06) que inyecta los 5 casos de uso, con los 5 endpoints del contrato de §3; mapeo de errores de los casos de uso a 400 (`ValidationProblem` con los errores de FluentValidation por campo)/404/409 con ProblemDetails; `GET` acepta `?isActive=` opcional (D-04); `AddControllers()`, `AddProblemDetails()`, `AddApplication()` y `MapControllers()` en `Program.cs`; peticiones de ejemplo en `api.http`.
+- **Alcance (ampliado por D-11, fila 48):** sin `isActive` en la creación: `CreateCategoryRequest(Name, Description)`, `CreateCategoryCommand(Name, Description)`, `Category.Create(name, description)` siempre activa; tests de T-01 y T-03 ajustados (los que creaban inactivas usan `Create` + `Deactivate`).
+- **Alcance original:** requests HTTP `CreateCategoryRequest`/`UpdateCategoryRequest` en `src/api/Contracts/Categories/` que el controller convierte en commands (el `id` de la ruta va al `UpdateCategoryCommand`) (D-10); `CategoriesController` (`[ApiController]`, ruta según D-06) que inyecta los 5 casos de uso, con los 5 endpoints del contrato de §3; mapeo de errores de los casos de uso a 400 (`ValidationProblem` con los errores de FluentValidation por campo)/404/409 con ProblemDetails; `GET` acepta `?isActive=` opcional (D-04); `AddControllers()`, `AddProblemDetails()`, `AddApplication()` y `MapControllers()` en `Program.cs`; peticiones de ejemplo en `api.http`.
 - **Archivos previstos:** `src/api/Controllers/CategoriesController.cs`, `src/api/Contracts/Categories/CreateCategoryRequest.cs`, `UpdateCategoryRequest.cs` (nuevos), `src/api/Program.cs`, `src/api/api.http`.
 - **Dependencias:** T-04
 - **Decisiones requeridas:** D-04, D-06, D-10
 - **Criterios de aceptación:**
-  - [ ] Los 5 endpoints aparecen en `/openapi/v1.json` y en `/scalar`.
-  - [ ] Códigos de estado según la tabla de §3.
-  - [ ] `GET /health` sigue respondiendo.
+  - [x] Los 5 endpoints aparecen en `/openapi/v1.json` y en `/scalar`.
+  - [x] Códigos de estado según la tabla de §3.
+  - [x] `GET /health` sigue respondiendo.
 - **Verificaciones requeridas:**
-  - [ ] `dotnet build Agora.slnx`
-  - [ ] `dotnet format Agora.slnx --verify-no-changes`
-  - [ ] `dotnet test Agora.slnx` (regresión)
-  - [ ] Prueba manual (agente o usuario): `docker compose up -d` → `dotnet run --project src/api` → ejecutar el flujo completo de `api.http` (crear, duplicado → 409, listar, obtener, actualizar, id inexistente → 404, eliminar → 204) y `GET /health`
-  - [ ] Revisor genérico de `sdd-verificacion`
-- **Resultado:** pendiente.
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes`
+  - [x] `dotnet test Agora.slnx` (regresión)
+  - [x] Prueba manual (agente o usuario): `docker compose up -d` → `dotnet run --project src/api` → ejecutar el flujo completo de `api.http` (crear, duplicado → 409, listar, obtener, actualizar, id inexistente → 404, eliminar → 204) y `GET /health`
+  - [x] Revisor genérico de `sdd-verificacion`
+- **Resultado:**
+  - **Corrección D-11 (segunda entrega, filas 45-51):** la creación ya no recibe `isActive`: `CreateCategoryRequest(Name, Description)`, `CreateCategoryCommand(Name, Description)`, `Category.Create(name, description)` siempre activa. Un `"isActive"` en el cuerpo del `POST` se ignora (System.Text.Json ignora propiedades desconocidas). Tests: eliminados `Create_Inactive_SetsIsActiveFalse`, `IsActiveFalse_CreatesInactive` y `Create_IsActiveIsOptional` (3 casos) → 55 tests; los que necesitaban una categoría inactiva usan `Create` + `Deactivate`; `Activate_WhenInactive_SetsActiveAndUpdatedAt` y `Deactivate_WhenAlreadyInactive_DoesNotChangeUpdatedAt` esperan a que avance el reloj para seguir siendo deterministas. Los Resultados de T-01 y T-03 (historial) mencionan el `isActive` anterior; rige D-11.
+  - **Hecho (primera entrega):** requests `CreateCategoryRequest`/`UpdateCategoryRequest` en `src/api/Contracts/Categories/` (`Name` e `IsActive` nullable para que la ausencia la reporte FluentValidation y no la validación implícita de MVC; el controller pasa `Name ?? string.Empty`). `CategoriesController` (`[ApiController]`, `api/categories`, `{id:guid}`) con los 5 endpoints, que convierte los requests en commands (el `id` de la ruta va a `UpdateCategoryCommand`) y traduce `Error` → 400 `ValidationProblem` (vía `ModelState`, para que `ProblemDetailsFactory` añada `type` y `traceId`) / 404 / 409 con ProblemDetails; `ProducesResponseType` por endpoint. `Program.cs`: `AddControllers()`, `AddProblemDetails()`, `AddApplication()`, `MapControllers()`. `api.http`: flujo completo de categorías + `/health`.
+  - **Archivos:**
+    - Creados: `src/api/Controllers/CategoriesController.cs`, `src/api/Contracts/Categories/CreateCategoryRequest.cs`, `src/api/Contracts/Categories/UpdateCategoryRequest.cs`
+    - Modificados: `src/api/Program.cs`, `src/api/api.http`
+    - Modificados por D-11 (código de T-01/T-03): `src/domain/Categories/Category.cs`, `src/application/Categories/Commands/CreateCategoryCommand.cs`, `src/application/Categories/UseCases/CreateCategoryUseCase.cs`, `tests/UnitTests/Domain/CategoryTests.cs`, `tests/UnitTests/Application/{CreateCategoryUseCaseTests,CategoryValidatorsTests,UpdateCategoryUseCaseTests,ListCategoriesUseCaseTests}.cs`
+  - **Verificaciones (segunda entrega, D-11):**
+
+    | Criterio / verificación | Comprobación | Resultado |
+    |---|---|---|
+    | Creación sin `isActive`, nace activa | `POST {"name":"Libros"}` → 201 `isActive: true`; `POST {"name":"Música","isActive":false}` → 201 `isActive: true`; schema OpenAPI `CreateCategoryRequest` = `name`, `description`; `PUT` con `isActive: false` sigue desactivando (200) | `PASS` |
+    | `dotnet build Agora.slnx` | exit 0; 0 advertencias, 0 errores | `PASS` |
+    | `dotnet format Agora.slnx --verify-no-changes` | exit 0 | `PASS` |
+    | `dotnet test Agora.slnx` | UnitTests 55/55 (60 − 5 casos de "crear inactiva"), IntegrationTests 1/1 | `PASS` |
+    | Revisor genérico | 0 críticos; 2 menores en tests (corregidos), 1 desfase del historial de T-01/T-03 (anotado), 1 preexistente (sin tests de API) | `PASS` |
+
+  - **Verificaciones (primera entrega):**
+
+    | Criterio / verificación | Comprobación | Resultado |
+    |---|---|---|
+    | 5 endpoints en OpenAPI y Scalar | `GET /openapi/v1.json` → `/api/categories` (GET 200; POST 201/400/409) y `/api/categories/{id}` (GET 200/404; PUT 200/400/404/409; DELETE 204/404); `GET /scalar/` → 200 | `PASS` |
+    | Códigos según §3 | Prueba manual con `curl` contra MySQL local: POST 201 + `Location`; duplicado (`LÍBROS`, `MUSICA`) 409; nombre en blanco, sin `name`, > 100 → 400 `application/problem+json` con `errors.Name`; PUT sin `isActive` → 400 `errors.IsActive`; GET lista / `?isActive=true|false` 200 filtrado; GET por id 200; PUT 200 (mismo nombre en mayúsculas no es duplicado; nombre de otra → 409); id inexistente en GET/PUT/DELETE → 404; DELETE 204 y GET posterior 404 | `PASS` |
+    | `GET /health` | 200 `App corriendo` | `PASS` |
+    | `dotnet build Agora.slnx` | exit 0; 0 advertencias, 0 errores | `PASS` |
+    | `dotnet format Agora.slnx --verify-no-changes` | exit 0 (la falla preexistente de `Program.cs` quedó corregida, §7) | `PASS` |
+    | `dotnet test Agora.slnx` | UnitTests 60/60, IntegrationTests 1/1 | `PASS` |
+    | Revisor genérico | 0 críticos, 3 menores (ver desvíos; ninguno aplicado) | `PASS` |
+    | (T-04) Comportamiento real contra MySQL | 20 POST concurrentes con el mismo nombre → 1×201, 19×409, 0 excepciones no controladas (19 choques con el índice único, error 1062, traducidos a conflicto); fechas leídas de la base con `Z` (D-08); `NameExistsAsync` ignora mayúsculas y acentos (D-09) | `PASS` |
+  - **Limitaciones / desvíos:**
+    - Ajuste menor previsto en §7: `Program.cs` líneas de `MapGet("/health", ...)` y `app.Run();` con el espaciado corregido; `dotnet format` ya pasa (fila 41).
+    - Corregido durante la prueba manual: con `[Produces("application/json")]` en la clase, los errores salían como `application/json` y el 400 de FluentValidation sin `type`/`traceId`. Se quitó el atributo (los content types quedan en cada `ProducesResponseType`) y el 400 pasa por `ModelState`.
+    - Id que no es Guid (`/api/categories/abc`) → 404 sin cuerpo (no coincide la restricción de ruta).
+    - EF registra cada choque con el índice único como `fail:` en el log (`Microsoft.EntityFrameworkCore.Update[10000]`, `Database.Command[20102]`), aunque la API responde 409.
+    - Revisor, menor (sin aplicar, decisión del usuario): sin `UseExceptionHandler()`/`UseStatusCodePages()`, un 500 (p. ej. la concurrencia de §7) o un 404 de ruta no devuelven ProblemDetails.
+    - Revisor, menor (sin aplicar, decisión de contrato): las claves de `errors` salen en PascalCase (`Name`, `IsActive`) mientras el JSON usa camelCase; los errores de binding de MVC usan `$.campo`.
+    - Revisor, menor (sin aplicar): al ser nullable en los requests, `name` (y `isActive` en PUT) aparecen como opcionales en `/openapi/v1.json`, aunque §3 los define obligatorios.
+    - Datos de prueba borrados al terminar (`GET /api/categories` → `[]`).
+    - D-11: que el `POST` ignore `"isActive"` solo lo respalda la prueba manual (no hay tests de API, D-07).
+    - Incidente en la prueba manual de D-11: una instancia anterior de la API seguía en el puerto 5050 y respondió la primera ronda con el código viejo; se cerró y se repitió la prueba con la build nueva (resultados de arriba).
+  - **Commit:** pendiente.
 
 ## 7. Impacto y riesgos
 
@@ -313,6 +374,7 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
   - Tocar `Program.cs` en T-05 → `dotnet format` corregirá de paso la falla de formato preexistente de las líneas 39 y 42 (ajuste menor; se registrará).
   - (Revisor T-01) `CreatedAt`/`UpdatedAt` son `DateTime` UTC solo en memoria: Pomelo/MySqlConnector las rehidrata con `Kind = Unspecified` y la API las serializaría sin `Z`. Opción para T-02: `ValueConverter` en `CategoryConfiguration` con `DateTime.SpecifyKind(v, DateTimeKind.Utc)` al leer. Decidir al iniciar T-02.
   - (Revisor T-03) `ICategoryRepository.GetByIdAsync` debe devolver la entidad con seguimiento: Update/Delete la modifican y llaman a `SaveChangesAsync`. En T-04 usar `AsNoTracking` solo en `ListAsync` y `NameExistsAsync`.
+  - (Revisor T-04) Borrado o cambio concurrente entre `GetByIdAsync` y `SaveChangesAsync` → `DbUpdateConcurrencyException` sin traducir → 500 en vez de 404. No lo cubre el contrato de `ICategoryRepository`. Pendiente de decisión del usuario.
 - **Observaciones fuera de alcance (no tocar sin pedirlo):**
   - `src/api/api.http:3` todavía apunta a `/weatherforecast/`, que no existe. T-05 solo añade peticiones; borrar esa línea requiere tu confirmación.
   - `tests/*/UnitTest1.cs` son tests vacíos de plantilla.
@@ -352,6 +414,26 @@ Estados de decisión: `PENDING` · `APPROVED` · `REJECTED` · `SUPERSEDED`.
 | 29 | 2026-11-30 | T-03 | `IMPLEMENTATION` | Refactor según D-10: repositorio y excepción en `domain`; commands, 5 casos de uso con `ExecuteAsync`, validadores y DTO en carpetas; `Result`; `AddApplication()`; tests por caso de uso. Descartados `CategoryService`, `ICategoryService`, `*Request` y `CategoryServiceTests`. `_config.md`: 3 reglas de arquitectura nuevas (fila 26). Tras el revisor: `<summary>` de `GetByIdAsync` (tracked) + riesgo para T-04 en §7. | ver Resultado de T-03; `docs/contexts/_config.md` | — | Agente | — |
 | 30 | 2026-11-30 | T-03 | `VERIFICATION` | `dotnet build Agora.slnx` → 0/0 (`PASS`) · `dotnet format --verify-no-changes` → solo `Program.cs` preexistente (`NOT_RUN`) · `dotnet test --filter "FullyQualifiedName~Category"` → 56/56 (`PASS`) · `dotnet test Agora.slnx` → 60/60 + 1/1 (`PASS`) · revisor → 0 críticos, 3 menores (`PASS`) | — | ver Resultado de T-03 | Agente | — |
 | 31 | 2026-11-30 | T-03 | `READY_FOR_REVIEW` | T-03 entregada para revisión del usuario. | `docs/contexts/CAT-001-context.md` | — | Agente | — |
+| 32 | 2026-11-30 | T-03 | `TASK_APPROVED` | Usuario: "apruebo T-03, vamos con T-04". T-03 → `APPROVED`. | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 33 | 2026-11-30 | T-03 | `COMMIT` | `0d2c8aa` "Implement category management use cases and validation" (ver `git show --stat 0d2c8aa`). | `git show --stat 0d2c8aa` | — | Usuario | `0d2c8aa` |
+| 34 | 2026-11-30 | T-04 | `TASK_AUTHORIZED` | Usuario: "vamos con T-04". Comprobaciones previas OK (T-02 y T-03 `APPROVED`, sin decisiones pendientes, ninguna otra tarea abierta). T-04 → `IN_PROGRESS`. | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 35 | 2026-11-30 | T-04 | `SCOPE_CHANGE` | Menor: `ListAsync` ordena por `Name` (el plan no fijaba orden). No cambia el contrato. | `CategoryRepository.cs` | — | Agente | — |
+| 36 | 2026-11-30 | T-04 | `IMPLEMENTATION` | `CategoryRepository` (tracking según contrato; 1062 → `CategoryNameConflictException`) + registro scoped. Hallazgo del revisor (concurrencia → 500) anotado en §7, sin cambios. | `src/infrastructure/Persistence/Repositories/CategoryRepository.cs`, `src/infrastructure/DependencyInjection.cs` | — | Agente | — |
+| 37 | 2026-11-30 | T-04 | `VERIFICATION` | `dotnet build Agora.slnx` → 0/0 (`PASS`) · `dotnet format --verify-no-changes` → solo `Program.cs` preexistente (`NOT_RUN`) · `dotnet test Agora.slnx` → 60/60 + 1/1 (`PASS`) · `grep AgoraDbContext` fuera de infrastructure → nada (`PASS`) · revisor → 0 críticos, 1 menor fuera de alcance (`PASS`) · contra MySQL → `NOT_RUN` (D-07, prueba manual en T-05) | — | ver Resultado de T-04 | Agente | — |
+| 38 | 2026-11-30 | T-04 | `READY_FOR_REVIEW` | T-04 entregada para revisión del usuario. | `docs/contexts/CAT-001-context.md` | — | Agente | — |
+| 39 | 2026-11-30 | T-04 | `TASK_APPROVED` | Usuario: "apruebo T-04, vamos con T-05". T-04 → `APPROVED`. Commit de T-04 pendiente (cambios sin commit en el working tree). | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 40 | 2026-11-30 | T-05 | `TASK_AUTHORIZED` | Usuario: "vamos con T-05". Comprobaciones previas OK (T-04 `APPROVED`, D-04/D-06/D-10 `APPROVED`, ninguna otra tarea abierta). El usuario no respondió sobre la concurrencia de §7 (fila 36): T-05 sigue el alcance aprobado, sin tratarla. T-05 → `IN_PROGRESS`. | `docs/contexts/CAT-001-context.md` | — | Usuario | — |
+| 41 | 2026-11-30 | T-05 | `SCOPE_CHANGE` | Menor, previsto en §7: corrección del espaciado preexistente de `Program.cs` (`MapGet` de `/health` y `app.Run();`). `dotnet format` pasa. | `src/api/Program.cs` | — | Agente | — |
+| 42 | 2026-11-30 | T-05 | `IMPLEMENTATION` | Requests en `Contracts/Categories`, `CategoriesController` (5 endpoints, `Error` → ProblemDetails), registro en `Program.cs`, flujo en `api.http`. Durante la prueba manual: quitado `[Produces("application/json")]` y 400 vía `ModelState` (content type `problem+json`, `type`, `traceId`). Hallazgos menores del revisor sin aplicar (ver Resultado). | `src/api/Controllers/CategoriesController.cs`, `src/api/Contracts/Categories/*.cs`, `src/api/Program.cs`, `src/api/api.http` | — | Agente | — |
+| 43 | 2026-11-30 | T-05, T-04 | `VERIFICATION` | `dotnet build` → 0/0 (`PASS`) · `dotnet format --verify-no-changes` → exit 0 (`PASS`) · `dotnet test` → 60/60 + 1/1 (`PASS`) · prueba manual (`dotnet run --project src/api` + `curl`, MySQL local) → todos los códigos de §3, OpenAPI y Scalar OK (`PASS`) · T-04 contra MySQL: 20 POST concurrentes → 1×201 + 19×409, sin 500 (`PASS`; cubre el `NOT_RUN` de T-04) · revisor → 0 críticos, 3 menores (`PASS`). Datos de prueba borrados. | — | ver Resultado de T-05 | Agente | — |
+| 44 | 2026-11-30 | T-05 | `READY_FOR_REVIEW` | T-05 entregada para revisión del usuario. | `docs/contexts/CAT-001-context.md` | — | Agente | — |
+| 45 | 2026-11-30 | T-05 | `CHANGES_REQUESTED` | Usuario: "para la creacion, nosotros no deberiamos enviar el IsActive en el body, se crea cada categoria activa por defecto". Las decisiones sobre los 3 hallazgos menores del revisor siguen sin respuesta. | — | — | Usuario | — |
+| 46 | 2026-11-30 | T-05, T-03 | `SCOPE_CHANGE` | Significativo: cambia el contrato de §3 (`POST` cuerpo `{ name, description?, isActive? }` → `{ name, description? }`) y, según el alcance que elija el usuario, toca código de T-03 ya aprobada (`CreateCategoryCommand`, `CreateCategoryUseCase`, tests) y quizá de T-01 (`Category.Create(..., isActive)`). Trabajo detenido; T-05 → `BLOCKED` hasta autorizar. | `docs/contexts/CAT-001-context.md` | — | Agente | — |
+| 47 | 2026-11-30 | — | `DECISION` | Usuario elige "API + application + dominio" para quitar `isActive` de la creación. D-11 = c → `APPROVED`. Contrato §3: `POST` `{ name, description? }`. | `docs/contexts/CAT-001-context.md` §3, §5 | — | Usuario | — |
+| 48 | 2026-11-30 | T-05 | `PLAN_APPROVED` | Plan modificado por D-11 (respuesta de la fila 47 al "¿hasta qué capa llevo el cambio?"). T-05 amplía su alcance a `src/domain/Categories/Category.cs`, `src/application/Categories/Commands/CreateCategoryCommand.cs`, `CreateCategoryUseCase.cs` y tests de T-01/T-03 (antes: solo `src/api`). T-01 y T-03 siguen `APPROVED`; el retoque queda en T-05. T-05 `BLOCKED` → `CHANGES_REQUESTED`, vuelve a `IN_PROGRESS`. | `docs/contexts/CAT-001-context.md` §6 | — | Usuario | — |
+| 49 | 2026-11-30 | T-05 | `IMPLEMENTATION` | D-11: `isActive` fuera de `CreateCategoryRequest`, `CreateCategoryCommand` y `Category.Create`; tests ajustados (5 casos eliminados, inactivas vía `Deactivate`). Tras el revisor: 2 tests de dominio esperan a que avance el reloj para no quedar débiles. | ver Resultado de T-05 (segunda entrega) | — | Agente | — |
+| 50 | 2026-11-30 | T-05 | `VERIFICATION` | `dotnet build` → 0/0 (`PASS`) · `dotnet format --verify-no-changes` → exit 0 (`PASS`) · `dotnet test` → 55/55 + 1/1 (`PASS`) · prueba manual: POST sin/con `isActive` → activa, schema sin `isActive`, PUT desactiva (`PASS`; primera ronda descartada por instancia vieja en el puerto) · revisor → 0 críticos, 2 menores corregidos (`PASS`). Datos de prueba borrados. | — | ver Resultado de T-05 | Agente | — |
+| 51 | 2026-11-30 | T-05 | `READY_FOR_REVIEW` | T-05 entregada de nuevo con D-11. Siguen sin decidir los 3 hallazgos menores de la primera revisión (ProblemDetails en 500/404 de ruta, claves de error en PascalCase, campos opcionales en OpenAPI). | `docs/contexts/CAT-001-context.md` | — | Agente | — |
 
 ## 9. Cierre
 
@@ -371,3 +453,4 @@ El contexto pasa a `COMPLETED` solo si se cumplen todas las condiciones:
 |---|---|
 | `76a9bb2` | T-01 |
 | `6303970` | T-02 |
+| `0d2c8aa` | T-03 |

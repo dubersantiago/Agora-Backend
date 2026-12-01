@@ -1,4 +1,6 @@
+using domain.Categories;
 using infrastructure.Persistence;
+using infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +19,8 @@ public static class DependencyInjection
 
         services.AddDbContext<AgoraDbContext>(options =>
             options.UseMySql(connectionString, ServerVersion));
+
+        services.AddScoped<ICategoryRepository, CategoryRepository>();
 
         return services;
     }

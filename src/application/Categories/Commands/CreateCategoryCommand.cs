@@ -1,4 +1,4 @@
 namespace application.Categories.Commands;
 
-/// <param name="IsActive">Opcional; por defecto <c>true</c>.</param>
-public sealed record CreateCategoryCommand(string Name, string? Description, bool? IsActive);
+/// <summary>Alta de categoría; la categoría se crea siempre activa (D-11).</summary>
+public sealed record CreateCategoryCommand(string Name, string? Description);

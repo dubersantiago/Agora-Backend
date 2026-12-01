@@ -19,7 +19,7 @@ public class CreateCategoryUseCaseTests
     [Fact]
     public async Task ValidCommand_SavesAndReturnsCategory()
     {
-        var result = await _useCase.ExecuteAsync(new CreateCategoryCommand("  Libros  ", "Textos", null));
+        var result = await _useCase.ExecuteAsync(new CreateCategoryCommand("  Libros  ", "Textos"));
 
         Assert.True(result.IsSuccess);
         Assert.Equal("Libros", result.Value.Name);
@@ -30,15 +30,6 @@ public class CreateCategoryUseCaseTests
         Assert.Equal(1, _repository.SaveChangesCalls);
     }
 
-    [Fact]
-    public async Task IsActiveFalse_CreatesInactive()
-    {
-        var result = await _useCase.ExecuteAsync(new CreateCategoryCommand("Libros", null, false));
-
-        Assert.True(result.IsSuccess);
-        Assert.False(result.Value.IsActive);
-    }
-
     [Theory]
     [InlineData("LIBROS")]
     [InlineData("  libros ")]
@@ -47,7 +38,7 @@ public class CreateCategoryUseCaseTests
     {
         _repository.Seed(Category.Create("Libros", null));
 
-        var result = await _useCase.ExecuteAsync(new CreateCategoryCommand(name, null, null));
+        var result = await _useCase.ExecuteAsync(new CreateCategoryCommand(name, null));
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.Conflict, result.Error!.Type);
@@ -60,7 +51,7 @@ public class CreateCategoryUseCaseTests
     {
         _repository.ThrowConflictOnSave = true;
 
-        var result = await _useCase.ExecuteAsync(new CreateCategoryCommand("Libros", null, null));
+        var result = await _useCase.ExecuteAsync(new CreateCategoryCommand("Libros", null));
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.Conflict, result.Error!.Type);
@@ -69,7 +60,7 @@ public class CreateCategoryUseCaseTests
     [Fact]
     public async Task InvalidCommand_ReturnsValidationErrorsWithoutCallingRepository()
     {
-        var command = new CreateCategoryCommand("   ", new string('a', Category.DescriptionMaxLength + 1), null);
+        var command = new CreateCategoryCommand("   ", new string('a', Category.DescriptionMaxLength + 1));
 
         var result = await _useCase.ExecuteAsync(command);
 

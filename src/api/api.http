@@ -4,3 +4,89 @@ GET {{api_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+### Categorías — flujo completo (ejecutar en orden)
+
+# Crear (201 + Location)
+# @name createCategory
+POST {{api_HostAddress}}/api/categories
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "Libros",
+  "description": "Libros físicos y digitales"
+}
+
+###
+
+@categoryId = {{createCategory.response.body.$.id}}
+
+# Nombre duplicado, sin distinguir mayúsculas ni acentos (409)
+POST {{api_HostAddress}}/api/categories
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "LÍBROS"
+}
+
+###
+
+# Datos inválidos (400 con errores por campo)
+POST {{api_HostAddress}}/api/categories
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "   "
+}
+
+###
+
+# Listar todas
+GET {{api_HostAddress}}/api/categories
+Accept: application/json
+
+###
+
+# Listar solo activas
+GET {{api_HostAddress}}/api/categories?isActive=true
+Accept: application/json
+
+###
+
+# Obtener por id (200)
+GET {{api_HostAddress}}/api/categories/{{categoryId}}
+Accept: application/json
+
+###
+
+# Actualizar (200)
+PUT {{api_HostAddress}}/api/categories/{{categoryId}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "Libros y revistas",
+  "description": null,
+  "isActive": false
+}
+
+###
+
+# Id inexistente (404)
+GET {{api_HostAddress}}/api/categories/00000000-0000-0000-0000-000000000001
+Accept: application/json
+
+###
+
+# Eliminar (204)
+DELETE {{api_HostAddress}}/api/categories/{{categoryId}}
+
+###
+
+# Health
+GET {{api_HostAddress}}/health
+
+###

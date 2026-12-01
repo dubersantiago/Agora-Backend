@@ -11,7 +11,9 @@ public class ListCategoriesUseCaseTests
     public ListCategoriesUseCaseTests()
     {
         _useCase = new ListCategoriesUseCase(_repository);
-        _repository.Seed(Category.Create("Libros", null), Category.Create("Música", null, isActive: false));
+        var inactive = Category.Create("Música", null);
+        inactive.Deactivate();
+        _repository.Seed(Category.Create("Libros", null), inactive);
     }
 
     [Fact]

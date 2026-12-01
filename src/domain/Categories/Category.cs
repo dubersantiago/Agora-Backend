@@ -23,14 +23,15 @@ public sealed class Category
     {
     }
 
-    public static Category Create(string name, string? description, bool isActive = true)
+    /// <summary>Crea una categoría activa (D-11).</summary>
+    public static Category Create(string name, string? description)
     {
         return new Category
         {
             Id = Guid.NewGuid(),
             Name = NormalizeName(name),
             Description = NormalizeDescription(description),
-            IsActive = isActive,
+            IsActive = true,
             CreatedAt = DateTime.UtcNow,
         };
     }

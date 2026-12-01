@@ -1,3 +1,4 @@
+using application;
 using infrastructure;
 using Scalar.AspNetCore;
 
@@ -18,6 +19,9 @@ builder.Services.AddOpenApi(options =>
         return Task.CompletedTask;
     });
 });
+builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
@@ -36,7 +40,9 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-app.MapGet("/health", () =>"App corriendo")
+app.MapGet("/health", () => "App corriendo")
     .WithName("Gethealth");
 
-app.Run();  
+app.MapControllers();
+
+app.Run();

@@ -25,7 +25,7 @@ public sealed class CreateCategoryUseCase(
             return CategoryErrors.DuplicateName();
         }
 
-        var category = Category.Create(command.Name, command.Description, command.IsActive ?? true);
+        var category = Category.Create(command.Name, command.Description);
         repository.Add(category);
 
         try

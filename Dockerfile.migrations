@@ -1,0 +1,40 @@
+# Imagen que aplica las migraciones de EF Core (migration bundle) y termina.
+# Build: docker build -f Dockerfile.migrations -t agora-migrations .
+# Run:   docker run --rm --env-file .env -e MYSQL_HOST=<host> -e MYSQL_PORT=<puerto> agora-migrations
+# El bundle construye el host de src/api, así que necesita las variables MYSQL_* y también JWT_*
+# (AddInfrastructure falla si faltan). El .env nunca entra en la imagen (ver .dockerignore).
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+# dotnet-ef 9.x (misma versión que Microsoft.EntityFrameworkCore.Design) apunta a net8.0; la imagen solo trae
+# el runtime de .NET 10, por eso se permite usar una versión mayor del runtime.
+ENV DOTNET_ROLL_FORWARD=Major \
+    PATH="$PATH:/root/.dotnet/tools"
+RUN dotnet tool install --global dotnet-ef --version 9.0.23
+
+# Restaurar primero solo con los .csproj para aprovechar la caché de capas.
+COPY src/api/api.csproj src/api/
+COPY src/application/application.csproj src/application/
+COPY src/domain/domain.csproj src/domain/
+COPY src/infrastructure/infrastructure.csproj src/infrastructure/
+RUN dotnet restore src/api/api.csproj
+
+COPY src/ src/
+# Generar el bundle también construye el host de src/api: estos valores de relleno solo satisfacen la validación
+# de configuración. No se conecta a ninguna base (la versión del servidor es fija) y no llegan a la imagen final.
+RUN MYSQL_DATABASE=build MYSQL_USER=build MYSQL_PASSWORD=build \
+    JWT_SECRET=build-only-placeholder-not-a-real-secret JWT_ISSUER=build JWT_AUDIENCE=build \
+    dotnet ef migrations bundle \
+        --project src/infrastructure/infrastructure.csproj \
+        --startup-project src/api/api.csproj \
+        --configuration Release \
+        --output /app/efbundle
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+COPY --from=build /app/efbundle .
+
+# Se ejecuta con el usuario sin privilegios de la imagen.
+USER $APP_UID
+ENTRYPOINT ["./efbundle"]

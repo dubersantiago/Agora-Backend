@@ -4,15 +4,15 @@
 
 - **ID:** USR-002
 - **Modo:** normal (autenticación: `src/**/Auth/**` y `AuthController` son área siempre en modo normal; además cambia un contrato público)
-- **Estado del contexto:** `IN_PROGRESS`
+- **Estado del contexto:** `COMPLETED` (2026-12-09, bitácora fila 13)
 - **Spec / brief:** sin spec — descripción del usuario (2026-12-09): "necesito que GET /api/auth/me devuelva los roles. Hoy ese dato solo viaja dentro del JWT, y el front no debería depender de leerlo ahí."
 - **Área:** `src/api` (`Controllers/AuthController.cs`, `Contracts/Auth/CurrentUserResponse.cs`, `api.http`); según D-01, también `src/application`
 - **Rama de trabajo:** `development`
 - **Creado:** 2026-12-09
 - **Última actualización:** 2026-12-09
 - **Plan aprobado por el usuario:** sí (2026-12-09, bitácora fila 3)
-- **Tarea activa:** T-01
-- **Autorización de ejecución vigente:** T-01 (2026-12-09, bitácora fila 4)
+- **Tarea activa:** ninguna
+- **Autorización de ejecución vigente:** ninguna
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 Estados de contexto, tarea y decisión: los de `.claude/skills/sdd-planificacion/templates/context-template.md`.
@@ -65,16 +65,16 @@ Que la respuesta de `GET /api/auth/me` incluya los roles del usuario autenticado
 ## 6. Plan de tareas
 
 ### T-01 — `/api/auth/me` incluye `roles`
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-09, bitácora fila 10)
 - **Objetivo:** que el front obtenga los roles desde `GET /api/auth/me`.
 - **Alcance:** añadir `Roles` a `CurrentUserResponse`; llenarlo en `AuthController.Me` según D-01; actualizar la petición de ejemplo en `api.http` si corresponde. Con D-01 b) se suma un caso de uso en `src/application/Users/UseCases/` (una clase, un `ExecuteAsync`, según `_config.md`) y su test unitario con `FakeUserAccounts`.
 - **Archivos previstos:** `src/api/Contracts/Auth/CurrentUserResponse.cs`, `src/api/Controllers/AuthController.cs`, `src/api/api.http`; solo con D-01 b): `src/application/Users/UseCases/<nuevo>.cs`, `src/api/Program.cs` o `DependencyInjection.cs` (registro), `tests/UnitTests/Application/<nuevo>Tests.cs`.
 - **Dependencias:** ninguna
 - **Decisiones requeridas:** D-01, D-02
 - **Criterios de aceptación:**
-  - [ ] `GET /api/auth/me` con token de Admin responde 200 con `{ id, email, roles: ["Admin"] }`. (pendiente: prueba manual)
-  - [ ] Con token de un usuario sin roles responde 200 con `roles: []` (no `null`, no se omite). (pendiente: prueba manual)
-  - [ ] Sin token o con token sin `sub`/`email` sigue respondiendo 401 como hoy. (el guard no cambia según `git diff`; sin comprobación en ejecución: pendiente prueba manual)
+  - [x] `GET /api/auth/me` con token de Admin responde 200 con `{ id, email, roles: ["Admin"] }`. (fila 8: llamada real)
+  - [ ] Con token de un usuario sin roles responde 200 con `roles: []` (no `null`, no se omite). (`NOT_RUN`: excepción aceptada, fila 9)
+  - [ ] Sin token o con token sin `sub`/`email` sigue respondiendo 401 como hoy. (fila 8: sin token y con token inválido → 401; el caso de token firmado sin `sub`/`email` no se probó, solo por lectura del guard sin cambios)
   - [x] `id` y `email` no cambian. (respaldado por `git diff` y compilación; los valores salen de los mismos claims)
   - [x] El JWT que emite `login` no cambia. (respaldado por `git status`: `JwtTokenGenerator.cs` y `LoginUseCase.cs` sin modificar)
 - **Verificaciones requeridas:**
@@ -92,9 +92,9 @@ Que la respuesta de `GET /api/auth/me` incluya los roles del usuario autenticado
     - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (exit 0; la falla preexistente de `Program.cs` listada en `_config.md` ya no se reproduce)
     - `dotnet test Agora.slnx` → `PASS` (UnitTests 182/182, IntegrationTests 1/1)
     - Revisión genérica (en la sesión principal, solo lectura, sin subagente) → `PASS`: sin hallazgos introducidos ni preexistentes en las líneas tocadas
-    - Prueba manual del endpoint (admin → `["Admin"]`; usuario sin roles → `[]`; sin token → 401) → `NOT_RUN` (requiere MySQL y la API en ejecución; la hace el usuario)
+    - Prueba manual del endpoint: admin → `["Admin"]` y sin token → 401 → `PASS` (fila 8, a pedido del usuario); usuario sin roles → `[]` → `NOT_RUN` (no hay un usuario sin roles de credenciales conocidas)
   - **Limitaciones / desvíos:** el comportamiento del endpoint no está cubierto por tests automáticos (previsto en el plan: no hay referencias de proyecto a `api` en los tests). Ajuste menor en `api.http` (solo el texto del comentario).
-  - **Commit:** pendiente
+  - **Commit:** `ce958eb` (informado por el usuario, fila 11)
 
 ## 7. Impacto y riesgos
 
@@ -119,19 +119,25 @@ Que la respuesta de `GET /api/auth/me` incluya los roles del usuario autenticado
 | 5 | 2026-12-09 | T-01 | `IMPLEMENTATION` | `Roles` en `CurrentUserResponse`; `Me` lo llena con los claims `role` (D-01 a, D-02 a); comentario de `Me` y título en `api.http` | `src/api/Contracts/Auth/CurrentUserResponse.cs`, `src/api/Controllers/AuthController.cs`, `src/api/api.http` | — | Agente | — |
 | 6 | 2026-12-09 | T-01 | `VERIFICATION` | `dotnet build Agora.slnx` → `PASS` (0 errores, 0 advertencias) · `dotnet format Agora.slnx --verify-no-changes` → `PASS` (exit 0) · `dotnet test Agora.slnx` → `PASS` (182/182 + 1/1) · revisión genérica en sesión principal → `PASS`, sin hallazgos · prueba manual → `NOT_RUN` (la hace el usuario) | comandos indicados | ver detalle | Agente | — |
 | 7 | 2026-12-09 | T-01 | `READY_FOR_REVIEW` | T-01 presentada al usuario; pendiente su prueba manual y su aprobación | `docs/contexts/USR-002-context.md` | — | Agente | — |
+| 8 | 2026-12-09 | T-01 | `VERIFICATION` | A pedido del usuario ("prueba el endpoint con el usuario de prueba que había creado"): API levantada en local (`dotnet run --no-build`, MySQL en podman, puerto 5050) y detenida al terminar. `POST /api/auth/login` con el admin del `.env` → 200; `GET /api/auth/me` con ese token → 200 `{"id":"08df4feb-…","email":"<admin>","roles":["Admin"]}` → `PASS`; sin token → 401 → `PASS`; token inválido → 401 → `PASS`. Caso `roles: []` → `NOT_RUN` | llamadas HTTP locales | `PASS` parcial | Agente | — |
+| 9 | 2026-12-09 | T-01 | `EXCEPTION_ACCEPTED` | Se acepta cerrar T-01 sin probar en ejecución el caso `roles: []` (usuario sin roles). El agente preguntó "¿Apruebas T-01 así, con `roles: []` sin probar…?" y el usuario respondió "apruebo T-01". El resultado real sigue siendo `NOT_RUN` | — | `NOT_RUN` (sin cambio) | Usuario | — |
+| 10 | 2026-12-09 | T-01 | `TASK_APPROVED` | Usuario: "apruebo T-01". T-01 → `APPROVED`; contexto → `PLAN_APPROVED`; tarea activa y autorización vigente: ninguna. Commit pendiente | `docs/contexts/USR-002-context.md` | — | Usuario | — |
+| 11 | 2026-12-09 | T-01 | `COMMIT` | Usuario: "ce958eb es el commit de T-01". `ce958eb` "feat: incluye roles en respuesta de GET /api/auth/me y actualiza documentación": `CurrentUserResponse.cs`, `AuthController.cs`, `api.http` y `USR-002-context.md` (este último en su estado previo a las filas 8-10) | `git log`, `git show --stat ce958eb` | — | Usuario | `ce958eb` |
+| 12 | 2026-12-09 | — | `VERIFICATION` | Verificación global: `dotnet build Agora.slnx` → `PASS` (0 errores, 0 advertencias); `dotnet test Agora.slnx` → `PASS` (UnitTests 182/182, IntegrationTests 1/1) | comandos indicados | `PASS` | Agente | — |
+| 13 | 2026-12-09 | — | `CLOSURE` | Usuario: "ciérralo". Condiciones de cierre cumplidas. Resumen: `GET /api/auth/me` devuelve `{ id, email, roles }` con los roles del token (D-01 a, D-02 a); verificado en ejecución con el admin (200 con `["Admin"]`, 401 sin token o con token inválido); `roles: []` aceptado sin probar (fila 9). Contexto → `COMPLETED` | `docs/contexts/USR-002-context.md` | — | Usuario | — |
 
 ## 9. Cierre
 
-- [ ] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario.
-- [ ] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`.
-- [ ] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx`
-- [ ] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora.
-- [ ] La bitácora está al día.
+- [x] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario.
+- [x] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`.
+- [x] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx` (fila 12: `PASS`)
+- [x] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora.
+- [x] La bitácora está al día.
 
-**Excepciones aceptadas:** ninguna
+**Excepciones aceptadas:** caso `roles: []` de T-01 sin probar en ejecución (fila 9).
 
 **Commits:**
 
 | Commit | Tareas |
 |---|---|
-| — | — |
+| `ce958eb` | T-01 (incluye este contexto en un estado anterior al cierre; los cambios posteriores del contexto quedan sin commitear) |

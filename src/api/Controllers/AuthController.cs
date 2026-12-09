@@ -3,6 +3,7 @@ using api.Contracts.Auth;
 using application.Users.Commands;
 using application.Users.Dtos;
 using application.Users.UseCases;
+using infrastructure.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -47,7 +48,7 @@ public sealed class AuthController(RegisterUserUseCase registerUser, LoginUseCas
         return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error!);
     }
 
-    /// <summary>Datos del usuario autenticado, leídos del token. Sirve para probar el token (D-05).</summary>
+    /// <summary>Datos del usuario autenticado (id, email y roles), leídos del token, para que el front no lo decodifique.</summary>
     [HttpGet("me")]
     [Authorize]
     [ProducesResponseType<CurrentUserResponse>(StatusCodes.Status200OK, "application/json")]
@@ -62,6 +63,9 @@ public sealed class AuthController(RegisterUserUseCase registerUser, LoginUseCas
             return Unauthorized();
         }
 
-        return Ok(new CurrentUserResponse(id, email));
+        // RoleClaimType = "role" (Program.cs): FindAll con ese nombre devuelve un valor por rol del token.
+        var roles = User.FindAll(JwtTokenGenerator.RoleClaim).Select(claim => claim.Value).ToList();
+
+        return Ok(new CurrentUserResponse(id, email, roles));
     }
 }

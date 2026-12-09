@@ -331,7 +331,7 @@ Accept: application/json
 
 ###
 
-# Usuario del token (200)
+# Usuario del token (200): id, email y roles
 GET {{api_HostAddress}}/api/auth/me
 Authorization: Bearer {{accessToken}}
 Accept: application/json

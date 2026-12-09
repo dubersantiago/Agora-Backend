@@ -248,6 +248,12 @@ Accept: application/json
 
 ###
 
+# Eliminar la categoría mientras tiene productos (409)
+DELETE {{api_HostAddress}}/api/categories/{{productCategoryId}}
+Authorization: Bearer {{adminToken}}
+
+###
+
 # Eliminar (204)
 DELETE {{api_HostAddress}}/api/products/{{productId}}
 Authorization: Bearer {{adminToken}}

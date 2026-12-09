@@ -54,5 +54,11 @@ public sealed class CategoryRepository(AgoraDbContext context) : ICategoryReposi
             // El único índice único de Categories además de la PK (Guid generado en el dominio) es IX_Categories_Name.
             throw new CategoryNameConflictException("Ya existe una categoría con ese nombre.", exception);
         }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is MySqlException { ErrorCode: MySqlErrorCode.RowIsReferenced2 })
+        {
+            // Products.CategoryId referencia a Categories con DeleteBehavior.Restrict (PRD-001 D-02).
+            throw new CategoryInUseException("La categoría tiene productos asociados.", exception);
+        }
     }
 }

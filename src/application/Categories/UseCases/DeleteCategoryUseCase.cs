@@ -24,6 +24,10 @@ public sealed class DeleteCategoryUseCase(ICategoryRepository repository)
             // Otra petición la eliminó entre la lectura y el guardado.
             return CategoryErrors.NotFound(id);
         }
+        catch (CategoryInUseException)
+        {
+            return CategoryErrors.InUse();
+        }
 
         return Result.Success();
     }

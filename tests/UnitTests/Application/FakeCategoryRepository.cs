@@ -21,6 +21,9 @@ internal sealed class FakeCategoryRepository : ICategoryRepository
     /// <summary>Si es verdadero, el próximo guardado simula que otra petición eliminó la categoría.</summary>
     public bool ThrowNotFoundOnSave { get; set; }
 
+    /// <summary>Si es verdadero, el próximo guardado simula que la categoría tiene productos asociados.</summary>
+    public bool ThrowInUseOnSave { get; set; }
+
     public IReadOnlyList<Category> Stored => _categories;
 
     public void Seed(params Category[] categories) => _categories.AddRange(categories);
@@ -77,6 +80,11 @@ internal sealed class FakeCategoryRepository : ICategoryRepository
         if (ThrowNotFoundOnSave)
         {
             throw new CategoryNotFoundException("Categoría eliminada (simulado).");
+        }
+
+        if (ThrowInUseOnSave)
+        {
+            throw new CategoryInUseException("Categoría con productos (simulado).");
         }
 
         return Task.CompletedTask;

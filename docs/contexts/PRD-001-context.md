@@ -11,8 +11,8 @@
 - **Creado:** 2026-12-09
 - **Última actualización:** 2026-12-09
 - **Plan aprobado por el usuario:** sí (2026-12-09, bitácora fila 6); decisiones D-01 a D-07 aprobadas
-- **Tarea activa:** T-04
-- **Autorización de ejecución vigente:** T-04 (2026-12-09, bitácora fila 33); entregada (fila 36), en revisión
+- **Tarea activa:** T-05
+- **Autorización de ejecución vigente:** T-05 (2026-12-09, bitácora fila 38); entregada (fila 42), en revisión
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 ### Estados
@@ -188,10 +188,10 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
     - Suite completa: `dotnet test Agora.slnx` → `PASS` (UnitTests 181/181, IntegrationTests 1/1; los 130 anteriores siguen en verde).
     - Revisor genérico → `PASS` con 3 menores, **hecho por el agente en la sesión principal, sin subagente**: no es independiente. Menores introducidos: (a) `ProductErrors.CategoryError` usa `nameof(CreateProductCommand.CategoryId)` también para la actualización (el nombre del campo es el mismo en ambos commands); (b) los tests repiten `System.Globalization.CultureInfo` completo en vez de un `using`; (c) `ProductCategoryCheck` lee la categoría con `GetByIdAsync` de `ICategoryRepository`, que usa seguimiento de cambios: es inocuo porque no se modifica, y evita agregar un método al repositorio. No se corrigieron.
   - **Limitaciones / desvíos:** el único límite de la tarea sigue siendo la carrera categoría borrada entre la comprobación y el guardado (FK, 500 si ocurre; menor (a) de T-02). Nada de esta tarea se probó con la API ni con la base: eso es T-04.
-  - **Commit:** pendiente
+  - **Commit:** `aaa2fc0` (observado con `git log` el 2026-12-09, fila 39; un solo commit con T-03 y T-04, 28 archivos, incluye este contexto)
 
 ### T-04 — Endpoints HTTP
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-09, bitácora fila 37)
 - **Objetivo:** exponer el CRUD en `/api/products` con el acceso de D-03.
 - **Alcance:** `ProductsController`, `CreateProductRequest`, `UpdateProductRequest` (campos nullable donde el patrón lo hace) y la sección de productos en `api.http`. La protección `[Authorize(Roles = AppRoles.Admin)]` en POST/PUT/DELETE se hace según D-07.
 - **Archivos previstos:** `src/api/Controllers/ProductsController.cs`, `src/api/Contracts/Products/*.cs`, `src/api/api.http`.
@@ -216,10 +216,10 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
     - Prueba manual real, hecha por el agente con la API (`dotnet run --no-build --project src/api`, puerto 5050 por `launchSettings.json`) y la base local `agora-mysql`, con un admin de prueba (`ADMIN_*` por variable de entorno) y un usuario sin rol → `PASS` (40 comprobaciones). Acceso: POST/PUT/DELETE sin token → 401 y con usuario sin rol → 403 (ambos `application/problem+json`); GET lista y por id sin token → 200. Crear: 201 con `Location`; el mismo Sku con otra capitalización y sin acento → 409 "Ya existe un producto con ese SKU."; el mismo nombre con otro Sku → 201; categoría inexistente → 400 `errors.categoryId` "La categoría no existe."; categoría inactiva → 400 "La categoría está inactiva."; cuerpo `{}` → 400 con errores camelCase (`name`, `sku`, `price`, `categoryId`); precio negativo → 400; precio 10000000 → 400 "no puede superar 9999999.99.". Listar: lista y `?isActive=false` funcionan. Actualizar: 200 (desactiva y vacía descripción y código de barras, con `updatedAt`); id inexistente → 404; Sku de otro producto → 409; cambiar a categoría inactiva → 400; cambiar a categoría válida → 200; sin `isActive` → 400 `errors.isActive`; **misma categoría ya inactiva → 200 (matiz de D-06)**. Borrar: 204; segundo borrado → 404; GET posterior → 404. OpenAPI: `security: Bearer` y 401/403 solo en POST, PUT y DELETE de `/api/products`; los GET sin `security`.
     - Revisor genérico → `PASS` con 3 menores, **hecho por el agente en la sesión principal, sin subagente**: no es independiente. Menores: (a) las respuestas de POST y PUT devuelven el precio como se envió (`3`) y el GET lo devuelve con la escala guardada (`3.00`): son el mismo número, solo cambia el formato JSON; (b) la sección de productos de `api.http` depende de `@adminToken`, así que hay que ejecutar antes el login de la sección de categorías y tener `@adminEmail`/`@adminPassword` ajustados; (c) la prueba manual la hizo el agente, no el usuario (el plan lo permitía). No se corrigieron.
   - **Limitaciones / desvíos:** `DELETE /api/categories/{id}` de una categoría con productos responde hoy **500** (observado en la prueba): lo corrige T-05. La carrera categoría borrada entre la comprobación y el guardado sigue igual (menor (a) de T-02). Datos de prueba que quedan en la base local: el admin `p4-1796824933@agora.test` y el usuario `p4u-1796824933@agora.test`; los productos y categorías de prueba se borraron. Scratch: `/tmp/claude-1000/s/181545281961/scratchpad/t04/` (`check.sh`, `api.log`). API y contenedor `agora-mysql` detenidos.
-  - **Commit:** pendiente
+  - **Commit:** `aaa2fc0` (observado con `git log` el 2026-12-09, fila 39; un solo commit con T-03 y T-04, 28 archivos, incluye este contexto)
 
 ### T-05 — Borrar categoría con productos → 409
-- **Estado:** `PENDING`
+- **Estado:** `READY_FOR_REVIEW`
 - **Objetivo:** que borrar una categoría con productos devuelva 409 y no 500 (D-02).
 - **Alcance:** `CategoryInUseException`, captura del error de FK de MySQL en `CategoryRepository.SaveChangesAsync`, manejo en `DeleteCategoryUseCase` con `CategoryErrors.InUse()`, y un test en `DeleteCategoryUseCaseTests` con el flag correspondiente en `FakeCategoryRepository`. Se agrega a `CategoriesController.Delete` el `ProducesResponseType` 409 y un caso en `api.http`.
 - **Archivos previstos:** `src/domain/Categories/CategoryInUseException.cs`, `src/domain/Categories/ICategoryRepository.cs` (doc), `src/infrastructure/Persistence/Repositories/CategoryRepository.cs`, `src/application/Categories/UseCases/{CategoryErrors,DeleteCategoryUseCase}.cs`, `src/api/Controllers/CategoriesController.cs`, `src/api/api.http`, `tests/UnitTests/Application/{FakeCategoryRepository,DeleteCategoryUseCaseTests}.cs`.
@@ -227,14 +227,27 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
 - **Decisiones requeridas:** ninguna
 - **Nota para esta tarea** (observada en la verificación de T-02): MySQL rechaza el borrado de una categoría con productos con `MySqlErrorCode.RowIsReferenced2` envuelto en una `DbUpdateException`; es el error que `CategoryRepository.SaveChangesAsync` debe traducir.
 - **Criterios de aceptación:**
-  - [ ] Borrar una categoría con productos → 409 con mensaje claro y la categoría sigue existiendo.
-  - [ ] Borrar una categoría sin productos sigue devolviendo 204; borrar una inexistente, 404.
+  - [x] Borrar una categoría con productos → 409 con mensaje claro y la categoría sigue existiendo.
+  - [x] Borrar una categoría sin productos sigue devolviendo 204; borrar una inexistente, 404.
 - **Verificaciones requeridas:**
-  - [ ] Regresión: `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` **antes** de modificar
-  - [ ] Build y formato como en T-01
-  - [ ] Prueba manual contra la base local: crear categoría + producto → `DELETE` de la categoría → 409
-  - [ ] Revisor genérico
-- **Resultado:** —
+  - [x] Regresión: `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` **antes** de modificar
+  - [x] Build y formato como en T-01
+  - [x] Prueba manual contra la base local: crear categoría + producto → `DELETE` de la categoría → 409
+  - [x] Revisor genérico (hecho en la sesión principal, no como subagente; ver Resultado)
+- **Resultado:**
+  - **Hecho:** borrar una categoría que tiene productos responde 409 "No se puede eliminar la categoría porque tiene productos asociados." en lugar de 500. `CategoryRepository.SaveChangesAsync` traduce la `DbUpdateException` con `MySqlErrorCode.RowIsReferenced2` a la nueva `CategoryInUseException`; `DeleteCategoryUseCase` la convierte en `CategoryErrors.InUse()` (conflicto); `CategoriesController.Delete` documenta el 409; `api.http` tiene el caso. La categoría y sus productos no se tocan.
+  - **Archivos:** creados `src/domain/Categories/CategoryInUseException.cs` · modificados `src/domain/Categories/ICategoryRepository.cs` (doc), `src/infrastructure/Persistence/Repositories/CategoryRepository.cs`, `src/application/Categories/UseCases/{CategoryErrors,DeleteCategoryUseCase}.cs`, `src/api/Controllers/CategoriesController.cs`, `src/api/api.http`, `tests/UnitTests/Application/{FakeCategoryRepository,DeleteCategoryUseCaseTests}.cs` · eliminados ninguno.
+  - **Verificaciones:**
+    - Regresión antes de modificar: `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` → 60/60 `PASS`.
+    - RED: test `CategoryWithProducts_ReturnsConflict` y flag `ThrowInUseOnSave` antes de implementar → no compila (`CategoryInUseException` inexistente, CS0246) → observado.
+    - `dotnet build Agora.slnx` → `PASS` (0 advertencias, 0 errores).
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (sin salida).
+    - Regresión después: `--filter "FullyQualifiedName~Category"` → `PASS` 61/61 (los 60 anteriores y el nuevo).
+    - Suite completa: `dotnet test Agora.slnx` → `PASS` (UnitTests 182/182, IntegrationTests 1/1).
+    - Prueba manual real, hecha por el agente con la API y la base local → `PASS` (15 comprobaciones): categoría + producto → `DELETE` de la categoría como admin → 409 `application/problem+json` con el mensaje; la categoría y el producto siguen existiendo (GET 200); sin token 401 y usuario sin rol 403; una categoría sin productos se borra (204); una inexistente da 404; tras borrar el producto, la categoría se borra (204) y el GET posterior da 404; `/openapi/v1.json` muestra para `DELETE /api/categories/{id}` `security: Bearer` y las respuestas 204, 401, 403, 404 y 409.
+    - Revisor genérico → `PASS` con 2 menores, **hecho por el agente en la sesión principal, sin subagente**: no es independiente. Menores: (a) la traducción solo cubre `RowIsReferenced2` (1451, el código observado en T-02 y en esta prueba); no se tradujo `RowIsReferenced` (1217) porque MySQL no lo emite aquí; (b) la carrera de un producto creado entre la lectura de la categoría y el borrado queda cubierta por la misma FK (da 409), mientras la inversa (categoría borrada durante el alta de un producto) sigue sin traducirse (menor (a) de T-02). No se corrigieron.
+  - **Limitaciones / desvíos:** ninguno respecto al plan. Datos de prueba que quedan en la base local: el admin `p5-1796825202@agora.test` y el usuario `p5u-1796825202@agora.test`; categorías y productos de prueba borrados. Scratch: `/tmp/claude-1000/s/181545281961/scratchpad/t05/`. API y contenedor `agora-mysql` detenidos.
+  - **Commit:** pendiente
 
 ## 7. Impacto y riesgos
 
@@ -292,6 +305,12 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
 | 34 | 2026-12-09 | T-04 | `IMPLEMENTATION` | `ProductsController`, requests de productos y sección de productos en `api.http` | creados `src/api/Controllers/ProductsController.cs`, `src/api/Contracts/Products/{CreateProductRequest,UpdateProductRequest}.cs`; modificado `src/api/api.http` | — | Agente | — |
 | 35 | 2026-12-09 | T-04 | `VERIFICATION` | Build 0 advertencias y 0 errores `PASS`; formato `PASS`; suite 181/181 y 1/1 `PASS`; prueba manual real contra la API y la base local, 40 comprobaciones `PASS` (acceso 401/403, crear, Sku duplicado, categoría inexistente/inactiva, validación camelCase, listar, actualizar incluyendo el matiz de D-06, borrar, OpenAPI); revisor genérico en la sesión principal con 3 menores. Observado: borrar una categoría con productos da 500 (T-05) | `dotnet build Agora.slnx` · `dotnet format Agora.slnx --verify-no-changes` · `dotnet test Agora.slnx` · `bash /tmp/claude-1000/s/181545281961/scratchpad/t04/check.sh` | `PASS` | Agente | — |
 | 36 | 2026-12-09 | T-04 | `READY_FOR_REVIEW` | T-04 entregada para revisión. Aprobarla no autoriza T-05 | `docs/contexts/PRD-001-context.md` | — | Agente | — |
+| 37 | 2026-12-09 | T-04 | `TASK_APPROVED` | El usuario aprueba T-04. Orden literal: "apruebo T-04, autoriza T-05". T-04 → `APPROVED`; tarea activa: ninguna. Commit aún pendiente | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 38 | 2026-12-09 | T-05 | `TASK_AUTHORIZED` | El usuario autoriza T-05 (misma orden de la fila 37). Comprobaciones previas: plan aprobado (fila 6); dependencia T-02 `APPROVED`; sin decisiones requeridas; sin `SCOPE_CHANGE` significativo pendiente; ninguna otra tarea abierta. Tarea activa: T-05 → `IN_PROGRESS` | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 39 | 2026-12-09 | T-03, T-04 | `COMMIT` | Commit `aaa2fc0` "feat: agrega casos de uso y validaciones para la gestión de productos" (usuario), observado con `git log`: 28 archivos con **T-03 y T-04 juntos** (capa de aplicación de productos, `TextValidationRules`, `CategoryRules`, `ProductsController`, requests, `api.http`, tests y este contexto). El mensaje solo menciona T-03 | `git log --oneline -5` · `git show --stat aaa2fc0` | — | Usuario | `aaa2fc0` |
+| 40 | 2026-12-09 | T-05 | `IMPLEMENTATION` | `CategoryInUseException` y su traducción en `CategoryRepository`, `DeleteCategoryUseCase` y `CategoryErrors.InUse()`; 409 documentado en `CategoriesController.Delete`; caso en `api.http`; test y flag en el fake. TDD con RED observado | creado `src/domain/Categories/CategoryInUseException.cs`; modificados `ICategoryRepository.cs`, `CategoryRepository.cs`, `CategoryErrors.cs`, `DeleteCategoryUseCase.cs`, `CategoriesController.cs`, `api.http`, `FakeCategoryRepository.cs`, `DeleteCategoryUseCaseTests.cs` | — | Agente | — |
+| 41 | 2026-12-09 | T-05 | `VERIFICATION` | Regresión de Category antes 60/60 y después 61/61 `PASS`; build 0 advertencias y 0 errores `PASS`; formato `PASS`; suite 182/182 y 1/1 `PASS`; prueba manual real contra la API y la base local, 15 comprobaciones `PASS` (409 con categoría con productos, sigue existiendo, 401/403, 204 sin productos, 404, OpenAPI con 409); revisor genérico en la sesión principal con 2 menores | `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` · `dotnet build Agora.slnx` · `dotnet format Agora.slnx --verify-no-changes` · `dotnet test Agora.slnx` · `bash /tmp/claude-1000/s/181545281961/scratchpad/t05/check.sh` | `PASS` | Agente | — |
+| 42 | 2026-12-09 | T-05 | `READY_FOR_REVIEW` | T-05 entregada para revisión. Es la última tarea del plan: aprobarla no cierra el contexto; el cierre se pide aparte | `docs/contexts/PRD-001-context.md` | — | Agente | — |
 
 ## 9. Cierre
 

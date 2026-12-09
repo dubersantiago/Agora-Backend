@@ -41,6 +41,20 @@ public class DeleteCategoryUseCaseTests
     }
 
     [Fact]
+    public async Task CategoryWithProducts_ReturnsConflict()
+    {
+        var category = Category.Create("Libros", null);
+        _repository.Seed(category);
+        _repository.ThrowInUseOnSave = true;
+
+        var result = await _useCase.ExecuteAsync(category.Id);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.Conflict, result.Error!.Type);
+        Assert.Equal("No se puede eliminar la categoría porque tiene productos asociados.", result.Error.Message);
+    }
+
+    [Fact]
     public async Task MissingCategory_ReturnsNotFound()
     {
         var result = await _useCase.ExecuteAsync(Guid.NewGuid());

@@ -31,5 +31,8 @@ public interface ICategoryRepository
     /// <exception cref="CategoryNotFoundException">
     /// La categoría que se modifica o elimina ya no existe (otra petición la eliminó después de leerla).
     /// </exception>
+    /// <exception cref="CategoryInUseException">
+    /// Se intenta eliminar una categoría que tiene productos asociados.
+    /// </exception>
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

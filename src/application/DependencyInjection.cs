@@ -1,4 +1,5 @@
 using application.Categories.UseCases;
+using application.Products.UseCases;
 using application.Users.UseCases;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +15,11 @@ public static class DependencyInjection
         services.AddScoped<DeleteCategoryUseCase>();
         services.AddScoped<GetCategoryByIdUseCase>();
         services.AddScoped<ListCategoriesUseCase>();
+        services.AddScoped<CreateProductUseCase>();
+        services.AddScoped<UpdateProductUseCase>();
+        services.AddScoped<DeleteProductUseCase>();
+        services.AddScoped<GetProductByIdUseCase>();
+        services.AddScoped<ListProductsUseCase>();
         services.AddScoped<RegisterUserUseCase>();
         services.AddScoped<LoginUseCase>();
 

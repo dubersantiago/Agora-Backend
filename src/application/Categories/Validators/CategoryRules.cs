@@ -1,3 +1,4 @@
+using application.Common;
 using domain.Categories;
 using FluentValidation;
 
@@ -10,16 +11,8 @@ namespace application.Categories.Validators;
 internal static class CategoryRules
 {
     public static IRuleBuilderOptions<T, string> CategoryName<T>(this IRuleBuilder<T, string> rule) =>
-        rule
-            .NotEmpty()
-            .WithMessage("El nombre de la categoría es obligatorio.")
-            // El nombre puede llegar null (falta en el JSON): NotEmpty ya lo reporta, aquí solo se evita el fallo.
-            .Must(name => name is null || name.Trim().Length <= Category.NameMaxLength)
-            .WithMessage($"El nombre de la categoría no puede superar {Category.NameMaxLength} caracteres.");
+        rule.RequiredText(Category.NameMaxLength, "El nombre de la categoría");
 
     public static IRuleBuilderOptions<T, string?> CategoryDescription<T>(this IRuleBuilder<T, string?> rule) =>
-        rule
-            .Must(description => description is null || description.Trim().Length <= Category.DescriptionMaxLength)
-            .WithMessage(
-                $"La descripción de la categoría no puede superar {Category.DescriptionMaxLength} caracteres.");
+        rule.OptionalText(Category.DescriptionMaxLength, "La descripción de la categoría");
 }

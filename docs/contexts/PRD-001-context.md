@@ -11,8 +11,8 @@
 - **Creado:** 2026-12-09
 - **Última actualización:** 2026-12-09
 - **Plan aprobado por el usuario:** sí (2026-12-09, bitácora fila 6); decisiones D-01 a D-07 aprobadas
-- **Tarea activa:** ninguna
-- **Autorización de ejecución vigente:** ninguna (la verificación puntual de la fila 23 ya se ejecutó)
+- **Tarea activa:** T-04
+- **Autorización de ejecución vigente:** T-04 (2026-12-09, bitácora fila 33); entregada (fila 36), en revisión
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 ### Estados
@@ -71,9 +71,9 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
 | D-03 | Acceso | GET público + escritura Admin · todo público · todo con token | GET público + escritura Admin | GET público; POST, PUT y DELETE solo `Admin` (la forma de lograrlo está en D-07) | — | `APPROVED` | 2026-12-09 | Usuario |
 | D-04 | Unicidad | Solo Sku · solo Name · nada | Solo Sku | Solo `Sku`, sin distinguir mayúsculas ni acentos (collation, como `Category.Name`); `Name` puede repetirse | — | `APPROVED` | 2026-12-09 | Usuario |
 | D-05 | Límites, obligatoriedad y forma de la API | a) lo propuesto abajo · b) otros valores | a) | a) lo propuesto abajo, sin cambios | — | `APPROVED` | 2026-12-09 | Usuario |
-| D-06 | Validación de la categoría al crear/actualizar | a) 400 con error en `categoryId` si no existe, y se permite una categoría inactiva · b) 404 · c) 400 y además exigir categoría activa | a) | c) 400 con error en `categoryId` si la categoría no existe **o está inactiva** | — | `APPROVED` | 2026-12-09 | Usuario |
+| D-06 | Validación de la categoría al crear/actualizar | a) 400 con error en `categoryId` si no existe, y se permite una categoría inactiva · b) 404 · c) 400 y además exigir categoría activa | a) | c) 400 con error en `categoryId` si la categoría no existe **o está inactiva**. Matiz aprobado el 2026-12-09 (fila 26): se valida al crear y, al actualizar, solo si cambia `categoryId`; si no cambia, no se vuelve a exigir (se pueden editar los demás campos aunque la categoría se haya desactivado) | — | `APPROVED` | 2026-12-09 | Usuario |
 | D-07 | Cómo cumplir "escritura solo Admin" si el token aún no lleva el rol | a) hacer primero la T2 de ODD y luego poner `[Authorize(Roles = AppRoles.Admin)]` en T-04 · b) publicar los endpoints de productos abiertos y protegerlos junto con Categories en la T2 de ODD · c) incluir el rol en el token dentro de este trabajo | a) | a) la T2 de ODD se hace antes de T-04; T-04 pone `[Authorize(Roles = AppRoles.Admin)]` en POST/PUT/DELETE | T-04 (hasta que la T2 de ODD esté hecha) | `APPROVED` | 2026-12-09 | Usuario |
-| D-08 | Reglas de texto de los validadores de application (patrón repetido en `CategoryRules`, `UserRules` y el `ProductRules` nuevo) | a) solo `ProductRules` siguiendo el patrón, sin tocar código existente · b) helper compartido en `application/Common` (`RequiredText`/`OptionalText` sobre `IRuleBuilder`) usado por `ProductRules` y por `CategoryRules` (con la regresión de `CategoryValidatorsTests`); `UserRules` queda fuera | b), igual que se hizo en domain con `TextRules` | — | T-03 | `PENDING` | — | — |
+| D-08 | Reglas de texto de los validadores de application (patrón repetido en `CategoryRules`, `UserRules` y el `ProductRules` nuevo) | a) solo `ProductRules` siguiendo el patrón, sin tocar código existente · b) helper compartido en `application/Common` (`RequiredText`/`OptionalText` sobre `IRuleBuilder`) usado por `ProductRules` y por `CategoryRules` (con la regresión de `CategoryValidatorsTests`); `UserRules` queda fuera | b), igual que se hizo en domain con `TextRules` | b) helper compartido en `application/Common` usado por `ProductRules` y por `CategoryRules` (con la regresión de `CategoryValidatorsTests`); `UserRules` queda fuera | T-03 | `APPROVED` | 2026-12-09 | Usuario |
 
 **D-05 aprobada** (nada de esto lo dio la spec; lo propuso el agente y lo aprobó el usuario):
 
@@ -150,50 +150,73 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
     - Prueba del `ProductRepository` real contra la base local → `PASS` (17 comprobaciones, programa desechable fuera del repo: `/tmp/claude-1000/s/181545281961/scratchpad/repocheck/`): `GetById` devuelve todos los campos; `CreatedAt` vuelve como UTC; `SkuExistsAsync` es verdadero con distinta capitalización y sin acentos, falso al excluir el propio id; un Sku repetido (otra capitalización y sin acento) lanza `ProductSkuConflictException`; dos productos con el mismo nombre se permiten; `Update` persiste nombre, precio, categoría, estado y `UpdatedAt`; `ListAsync` filtra por `isActive` y ordena por nombre; un `Update` a un Sku ajeno lanza `ProductSkuConflictException`; insertar con categoría inexistente falla por la FK; borrar la categoría con productos falla (`RowIsReferenced2`); borrar un producto ya borrado lanza `ProductNotFoundException`; los datos de prueba se borraron.
     - Revisor genérico → `PASS` con 3 menores, **hecho por el agente en la sesión principal, sin subagente**: no es independiente. Menores: (a) si otra petición borra la categoría entre la comprobación de T-03 y el guardado, MySQL lanza una violación de FK (`NoReferencedRow2`) que `ProductRepository` no traduce y sería un 500; es una carrera improbable y `CategoryRepository` tiene la misma clase de hueco; (b) el `UtcConverter` está repetido en `ProductConfiguration` y `CategoryConfiguration`; (c) la unicidad del Sku sin distinguir mayúsculas y acentos depende de la collation de la base: comprobada después contra la base local (`utf8mb4_0900_ai_ci`), ver las verificaciones de arriba.
   - **Limitaciones / desvíos:** el `UtcConverter` se repitió en `ProductConfiguration` en lugar de compartirse, porque compartirlo toca `CategoryConfiguration` (fuera del alcance); queda como seguimiento si el usuario lo pide (fila 17). La migración quedó aplicada en la base local `agora-mysql` (efecto buscado); no en ningún otro entorno.
-  - **Commit:** pendiente
+  - **Commit:** `9c90338` (observado con `git log` el 2026-12-09, fila 28; incluye este contexto)
 
 ### T-03 — Casos de uso y validación
-- **Estado:** `PENDING`
+- **Estado:** `APPROVED` (2026-12-09, bitácora fila 32)
 - **Objetivo:** la lógica de aplicación de los cinco endpoints.
 - **Alcance:** `CreateProductCommand`, `UpdateProductCommand`, `ProductResponse`, `ProductErrors`, reglas y validadores, y los casos de uso `Create`, `Update`, `Delete`, `GetById` y `List`. Crear y actualizar comprueban la categoría con `ICategoryRepository.GetByIdAsync` (según D-06) y el Sku con `SkuExistsAsync` y con `ProductSkuConflictException`. Registro en `DependencyInjection`. Tests con un `FakeProductRepository` (TDD).
-- **Archivos previstos:** `src/application/Products/{Commands,Dtos,UseCases,Validators}/*.cs`, `src/application/DependencyInjection.cs`, `tests/UnitTests/Application/{FakeProductRepository,ProductValidatorsTests,CreateProductUseCaseTests,UpdateProductUseCaseTests,DeleteProductUseCaseTests,GetProductByIdUseCaseTests,ListProductsUseCaseTests}.cs`.
+- **Archivos previstos:** `src/application/Products/{Commands,Dtos,UseCases,Validators}/*.cs`, `src/application/DependencyInjection.cs`, `src/application/Common/` (helper de reglas de texto, D-08) y `src/application/Categories/Validators/CategoryRules.cs` (pasa a usarlo, mismos mensajes), `tests/UnitTests/Application/{FakeProductRepository,ProductValidatorsTests,CreateProductUseCaseTests,UpdateProductUseCaseTests,DeleteProductUseCaseTests,GetProductByIdUseCaseTests,ListProductsUseCaseTests}.cs`.
 - **Dependencias:** T-01
-- **Decisiones requeridas:** D-05, D-06, D-08
+- **Decisiones requeridas:** D-05, D-06, D-08 (las tres `APPROVED`)
 - **Notas para esta tarea** (pedidas por el usuario el 2026-12-09, filas 11-12):
   - `TextRules` de domain es `internal`: application no puede usarlo. Los validadores deben medir con las constantes públicas `Product.NameMaxLength`, `SkuMaxLength`, `DescriptionMaxLength`, `BarcodeMaxLength`, `PriceMax` y `PriceDecimals`, y repetir los mensajes del dominio ("El nombre del producto es obligatorio.", etc.) para que validador y entidad digan lo mismo.
   - Las longitudes se miden después de `Trim()`, igual que en `CategoryRules`; el campo puede llegar `null` (falta en el JSON), así que `Must` debe tolerarlo.
   - El precio se valida con tres reglas (≥ 0, ≤ `PriceMax`, a lo sumo `PriceDecimals` decimales); el command lo recibe como `decimal?` para detectar que falta.
-  - Patrón repetido hoy en `CategoryRules` (`src/application/Categories/Validators/CategoryRules.cs`) y `UserRules` (`src/application/Users/Validators/UserRules.cs:25,30`): qué hacer con él lo decide D-08 al autorizar T-03.
+  - Patrón repetido hoy en `CategoryRules` (`src/application/Categories/Validators/CategoryRules.cs`) y `UserRules` (`src/application/Users/Validators/UserRules.cs:25,30`): D-08 = b), helper compartido usado por `ProductRules` y `CategoryRules`; `UserRules` no se toca.
   - Antes de `SkuExistsAsync` se recorta el Sku (`command.Sku.Trim()`), como con el nombre de Category.
-  - D-06 tiene un matiz sin responder (exigir categoría activa solo al crear o al cambiar `categoryId`): preguntarlo al autorizar T-03.
+  - D-06 (matiz resuelto, fila 26): al crear se exige que la categoría exista y esté activa; al actualizar solo si cambia `categoryId`.
 - **Criterios de aceptación:**
-  - [ ] Datos inválidos → error de validación por campo, sin llamar al repositorio.
-  - [ ] Categoría inexistente o inactiva → error de validación en `categoryId` (D-06); Sku repetido (comprobación o conflicto al guardar) → conflicto; producto inexistente → no encontrado (incluido el borrado concurrente).
-  - [ ] `Update` conserva `Id` y `CreatedAt`; `List` filtra por `isActive` y ordena por nombre.
+  - [x] Datos inválidos → error de validación por campo, sin llamar al repositorio.
+  - [x] Categoría inexistente o inactiva → error de validación en `categoryId` (D-06); Sku repetido (comprobación o conflicto al guardar) → conflicto; producto inexistente → no encontrado (incluido el borrado concurrente).
+  - [x] `Update` conserva `Id` y `CreatedAt`; `List` filtra por `isActive` y ordena por nombre.
 - **Verificaciones requeridas:**
-  - [ ] Build y formato como en T-01
-  - [ ] Regresión: `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` antes de tocar `DependencyInjection`
-  - [ ] `dotnet test Agora.slnx --filter "FullyQualifiedName~Product"`
-  - [ ] Revisor genérico
-- **Resultado:** —
+  - [x] Build y formato como en T-01
+  - [x] Regresión: `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` antes de tocar `CategoryRules` y `DependencyInjection`, y otra vez después
+  - [x] `dotnet test Agora.slnx --filter "FullyQualifiedName~Product"`
+  - [x] Revisor genérico (hecho en la sesión principal, no como subagente; ver Resultado)
+- **Resultado:**
+  - **Hecho:** capa de aplicación de productos. Commands `CreateProductCommand` y `UpdateProductCommand` (`Price`, `CategoryId` e `IsActive` nullable para que el validador detecte que faltan), `ProductResponse`, `ProductErrors`, validadores con las reglas de D-05 y los mismos mensajes del dominio, y los cinco casos de uso (`Create`, `Update`, `Delete`, `GetById`, `List`) registrados en `DependencyInjection`. Categoría (D-06): al crear debe existir y estar activa; al actualizar solo si cambia `categoryId`; si falla, error de validación en el campo `CategoryId`. SKU: se recorta, se comprueba con `SkuExistsAsync` y también se traduce `ProductSkuConflictException` al guardar. D-08 b): helper `TextValidationRules` (`RequiredText`/`OptionalText`) en `application/Common`, usado por `ProductRules` y por `CategoryRules` (mismos mensajes); `UserRules` no se tocó. Tests escritos primero.
+  - **Archivos:** creados `src/application/Common/TextValidationRules.cs`, `src/application/Products/Commands/{CreateProductCommand,UpdateProductCommand}.cs`, `src/application/Products/Dtos/ProductResponse.cs`, `src/application/Products/UseCases/{ProductErrors,ProductCategoryCheck,CreateProductUseCase,UpdateProductUseCase,DeleteProductUseCase,GetProductByIdUseCase,ListProductsUseCase}.cs`, `src/application/Products/Validators/{ProductRules,CreateProductCommandValidator,UpdateProductCommandValidator}.cs`, `tests/UnitTests/Application/{FakeProductRepository,ProductValidatorsTests,CreateProductUseCaseTests,UpdateProductUseCaseTests,DeleteProductUseCaseTests,GetProductByIdUseCaseTests,ListProductsUseCaseTests}.cs` · modificados `src/application/Categories/Validators/CategoryRules.cs`, `src/application/DependencyInjection.cs` · eliminados ninguno.
+  - **Verificaciones:**
+    - Regresión antes de tocar `CategoryRules` y `DependencyInjection`: `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` → 54/54 `PASS`.
+    - RED: `dotnet test tests/UnitTests/UnitTests.csproj --filter "FullyQualifiedName~Product"` antes de implementar → no compila (`application.Products` inexistente, CS0234 y CS0246) → observado.
+    - `dotnet build Agora.slnx` → `PASS` (0 advertencias, 0 errores).
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (sin salida).
+    - `dotnet test Agora.slnx --filter "FullyQualifiedName~Product"` → `PASS` (91/91: 40 de dominio de T-01 y 51 nuevos de aplicación).
+    - Regresión después: `--filter "FullyQualifiedName~Category"` → `PASS` 60/60 (los 54 originales más 6 nuevos cuyo nombre contiene "Category"); los validadores de Category siguen con los mismos mensajes (comparados leyendo el diff, ningún test los comprueba).
+    - Suite completa: `dotnet test Agora.slnx` → `PASS` (UnitTests 181/181, IntegrationTests 1/1; los 130 anteriores siguen en verde).
+    - Revisor genérico → `PASS` con 3 menores, **hecho por el agente en la sesión principal, sin subagente**: no es independiente. Menores introducidos: (a) `ProductErrors.CategoryError` usa `nameof(CreateProductCommand.CategoryId)` también para la actualización (el nombre del campo es el mismo en ambos commands); (b) los tests repiten `System.Globalization.CultureInfo` completo en vez de un `using`; (c) `ProductCategoryCheck` lee la categoría con `GetByIdAsync` de `ICategoryRepository`, que usa seguimiento de cambios: es inocuo porque no se modifica, y evita agregar un método al repositorio. No se corrigieron.
+  - **Limitaciones / desvíos:** el único límite de la tarea sigue siendo la carrera categoría borrada entre la comprobación y el guardado (FK, 500 si ocurre; menor (a) de T-02). Nada de esta tarea se probó con la API ni con la base: eso es T-04.
+  - **Commit:** pendiente
 
 ### T-04 — Endpoints HTTP
-- **Estado:** `PENDING`
+- **Estado:** `READY_FOR_REVIEW`
 - **Objetivo:** exponer el CRUD en `/api/products` con el acceso de D-03.
 - **Alcance:** `ProductsController`, `CreateProductRequest`, `UpdateProductRequest` (campos nullable donde el patrón lo hace) y la sección de productos en `api.http`. La protección `[Authorize(Roles = AppRoles.Admin)]` en POST/PUT/DELETE se hace según D-07.
 - **Archivos previstos:** `src/api/Controllers/ProductsController.cs`, `src/api/Contracts/Products/*.cs`, `src/api/api.http`.
 - **Dependencias:** T-02, T-03 y, fuera de este contexto, la T2 de `docs/odd/tasks/admin-y-categorias-protegidas.md` (rol `Admin` en el token), por D-07
 - **Decisiones requeridas:** D-05, D-07
 - **Criterios de aceptación:**
-  - [ ] Los cinco endpoints responden con los códigos de D-05 y errores como `ProblemDetails` (camelCase en las claves de validación).
-  - [ ] `/openapi/v1.json` documenta los endpoints y las respuestas.
-  - [ ] El acceso queda según D-07 (sin token, con token sin rol `Admin` y con token de admin, si D-07 = a).
+  - [x] Los cinco endpoints responden con los códigos de D-05 y errores como `ProblemDetails` (camelCase en las claves de validación).
+  - [x] `/openapi/v1.json` documenta los endpoints y las respuestas.
+  - [x] El acceso queda según D-07 (sin token, con token sin rol `Admin` y con token de admin, si D-07 = a).
 - **Verificaciones requeridas:**
-  - [ ] Build y formato como en T-01
-  - [ ] Prueba manual (usuario o agente con la base local): `docker compose up -d` → `dotnet run --project src/api` → flujo de `api.http` y `/scalar`
-  - [ ] `dotnet test Agora.slnx` completo
-  - [ ] Revisor genérico
-- **Resultado:** —
+  - [x] Build y formato como en T-01
+  - [x] Prueba manual (usuario o agente con la base local): `docker compose up -d` → `dotnet run --project src/api` → flujo de `api.http` y `/scalar`
+  - [x] `dotnet test Agora.slnx` completo
+  - [x] Revisor genérico (hecho en la sesión principal, no como subagente; ver Resultado)
+- **Resultado:**
+  - **Hecho:** `ProductsController` en `api/products` con los cinco endpoints. `GET` (lista con `?isActive=` y por id) públicos; `POST`, `PUT` y `DELETE` con `[Authorize(Roles = AppRoles.Admin)]` (D-03 y D-07), con sus respuestas 400, 401, 403, 404 y 409 documentadas. `CreateProductRequest` y `UpdateProductRequest` (campos nullable para que los reporte FluentValidation; el controller los convierte en commands). Sección "Productos" en `api.http` (crea su propia categoría y usa el `@adminToken` de la sección de categorías).
+  - **Archivos:** creados `src/api/Controllers/ProductsController.cs`, `src/api/Contracts/Products/{CreateProductRequest,UpdateProductRequest}.cs` · modificados `src/api/api.http` · eliminados ninguno.
+  - **Verificaciones:**
+    - `dotnet build Agora.slnx` → `PASS` (0 advertencias, 0 errores).
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (sin salida).
+    - `dotnet test Agora.slnx` → `PASS` (UnitTests 181/181, IntegrationTests 1/1).
+    - Prueba manual real, hecha por el agente con la API (`dotnet run --no-build --project src/api`, puerto 5050 por `launchSettings.json`) y la base local `agora-mysql`, con un admin de prueba (`ADMIN_*` por variable de entorno) y un usuario sin rol → `PASS` (40 comprobaciones). Acceso: POST/PUT/DELETE sin token → 401 y con usuario sin rol → 403 (ambos `application/problem+json`); GET lista y por id sin token → 200. Crear: 201 con `Location`; el mismo Sku con otra capitalización y sin acento → 409 "Ya existe un producto con ese SKU."; el mismo nombre con otro Sku → 201; categoría inexistente → 400 `errors.categoryId` "La categoría no existe."; categoría inactiva → 400 "La categoría está inactiva."; cuerpo `{}` → 400 con errores camelCase (`name`, `sku`, `price`, `categoryId`); precio negativo → 400; precio 10000000 → 400 "no puede superar 9999999.99.". Listar: lista y `?isActive=false` funcionan. Actualizar: 200 (desactiva y vacía descripción y código de barras, con `updatedAt`); id inexistente → 404; Sku de otro producto → 409; cambiar a categoría inactiva → 400; cambiar a categoría válida → 200; sin `isActive` → 400 `errors.isActive`; **misma categoría ya inactiva → 200 (matiz de D-06)**. Borrar: 204; segundo borrado → 404; GET posterior → 404. OpenAPI: `security: Bearer` y 401/403 solo en POST, PUT y DELETE de `/api/products`; los GET sin `security`.
+    - Revisor genérico → `PASS` con 3 menores, **hecho por el agente en la sesión principal, sin subagente**: no es independiente. Menores: (a) las respuestas de POST y PUT devuelven el precio como se envió (`3`) y el GET lo devuelve con la escala guardada (`3.00`): son el mismo número, solo cambia el formato JSON; (b) la sección de productos de `api.http` depende de `@adminToken`, así que hay que ejecutar antes el login de la sección de categorías y tener `@adminEmail`/`@adminPassword` ajustados; (c) la prueba manual la hizo el agente, no el usuario (el plan lo permitía). No se corrigieron.
+  - **Limitaciones / desvíos:** `DELETE /api/categories/{id}` de una categoría con productos responde hoy **500** (observado en la prueba): lo corrige T-05. La carrera categoría borrada entre la comprobación y el guardado sigue igual (menor (a) de T-02). Datos de prueba que quedan en la base local: el admin `p4-1796824933@agora.test` y el usuario `p4u-1796824933@agora.test`; los productos y categorías de prueba se borraron. Scratch: `/tmp/claude-1000/s/181545281961/scratchpad/t04/` (`check.sh`, `api.log`). API y contenedor `agora-mysql` detenidos.
+  - **Commit:** pendiente
 
 ### T-05 — Borrar categoría con productos → 409
 - **Estado:** `PENDING`
@@ -257,6 +280,18 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
 | 22 | 2026-12-09 | T-02 | `TASK_APPROVED` | El usuario aprueba T-02. Orden literal: "apruebo T-02, autorizo aplicar la migración local". T-02 → `APPROVED`; tarea activa: ninguna. Commit aún pendiente | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
 | 23 | 2026-12-09 | T-02 | `TASK_AUTHORIZED` | El usuario autoriza aplicar la migración `AddProducts` en la base **local** (`agora-mysql`) para completar la verificación `NOT_RUN` de T-02. No autoriza T-03 ni aplicarla en otro entorno | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
 | 24 | 2026-12-09 | T-02 | `VERIFICATION` | Migración `AddProducts` aplicada en la base local: `database update` "Done.", las 4 migraciones aplicadas, tabla igual al script. Prueba del `ProductRepository` real con un programa desechable: 17/17 `PASS` (Sku único sin distinguir mayúsculas ni acentos, conflicto y no encontrado traducidos, FK, filtro y orden). Antes `NOT_RUN`; ahora `PASS`. Contenedor `agora-mysql` detenido al terminar; datos de prueba borrados | `dotnet ef database update --project src/infrastructure --startup-project src/api --no-build` · `SHOW CREATE TABLE Products` · `dotnet run` en `/tmp/claude-1000/s/181545281961/scratchpad/repocheck/` | `PASS` | Agente | — |
+| 25 | 2026-12-09 | T-03 | `DECISION` | D-08 aprobada: opción b) (helper compartido en `application/Common`, usado por `ProductRules` y `CategoryRules`; `UserRules` fuera). Coincide con la recomendación del agente. Se agrega `CategoryRules.cs` y `application/Common/` a los archivos previstos de T-03 y la regresión de Category a sus verificaciones: es consecuencia de la decisión, no un cambio de alcance adicional | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 26 | 2026-12-09 | T-03 | `DECISION` | Matiz de D-06 resuelto. Orden literal: "si para D-06 como lo propones solo al crear y actualizar". El agente lo registra como su propuesta: categoría existente y activa al crear; al actualizar, solo si cambia `categoryId`. Si el usuario quería exigirla siempre al actualizar, debe corregirlo | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 27 | 2026-12-09 | T-03 | `TASK_AUTHORIZED` | El usuario autoriza T-03 (misma orden de las filas 25-26: "opción b para D-08, autoriza T-03"). Comprobaciones previas: plan aprobado (fila 6); dependencia T-01 `APPROVED`; D-05, D-06 y D-08 `APPROVED`; sin `SCOPE_CHANGE` significativo pendiente; ninguna otra tarea abierta (T-02 `APPROVED`). Tarea activa: T-03 → `IN_PROGRESS` | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 28 | 2026-12-09 | T-02 | `COMMIT` | Commit `9c90338` "feat: se implementa el repositorio y configuración para productos en la base de datos" (usuario), observado con `git log`: 8 archivos (`ProductConfiguration`, `ProductRepository`, migración `AddProducts` y su Designer, snapshot, `AgoraDbContext`, `DependencyInjection` y este contexto) | `git log --oneline -3` · `git show --stat 9c90338` | — | Usuario | `9c90338` |
+| 29 | 2026-12-09 | T-03 | `IMPLEMENTATION` | Capa de aplicación de productos con TDD (RED observado antes de crear `application.Products`) y helper `TextValidationRules` (D-08 b) usado también por `CategoryRules` | creados `src/application/Common/TextValidationRules.cs`, `src/application/Products/**` y 7 archivos de tests; modificados `CategoryRules.cs` y `src/application/DependencyInjection.cs` | — | Agente | — |
+| 30 | 2026-12-09 | T-03 | `VERIFICATION` | Regresión de Category antes: 54/54 `PASS`; después: 60/60 `PASS`. Tests de producto 91/91 `PASS`. Build 0 advertencias y 0 errores `PASS`. Formato `PASS`. Suite completa 181/181 y 1/1 `PASS`. Revisor genérico en la sesión principal (sin subagente): 3 menores, ninguno bloqueante | `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` · `... ~Product"` · `dotnet build Agora.slnx` · `dotnet format Agora.slnx --verify-no-changes` · `dotnet test Agora.slnx` | `PASS` | Agente | — |
+| 31 | 2026-12-09 | T-03 | `READY_FOR_REVIEW` | T-03 entregada para revisión. Aprobarla no autoriza T-04 (que además depende de T-02 y T-03 y de la T2 de ODD, ya hecha) ni T-05 | `docs/contexts/PRD-001-context.md` | — | Agente | — |
+| 32 | 2026-12-09 | T-03 | `TASK_APPROVED` | El usuario aprueba T-03. Orden literal: "apruebo T-03, autoriza T-04". T-03 → `APPROVED`; tarea activa: ninguna. Commit aún pendiente | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 33 | 2026-12-09 | T-04 | `TASK_AUTHORIZED` | El usuario autoriza T-04 (misma orden de la fila 32). Comprobaciones previas: plan aprobado (fila 6); dependencias T-02 y T-03 `APPROVED`; dependencia externa de D-07 cumplida (T2 de ODD hecha, commit `d583e4c`, verificador independiente S2 y S3 `PASS`); D-05 y D-07 `APPROVED`; sin `SCOPE_CHANGE` significativo pendiente; ninguna otra tarea abierta. Tarea activa: T-04 → `IN_PROGRESS` | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 34 | 2026-12-09 | T-04 | `IMPLEMENTATION` | `ProductsController`, requests de productos y sección de productos en `api.http` | creados `src/api/Controllers/ProductsController.cs`, `src/api/Contracts/Products/{CreateProductRequest,UpdateProductRequest}.cs`; modificado `src/api/api.http` | — | Agente | — |
+| 35 | 2026-12-09 | T-04 | `VERIFICATION` | Build 0 advertencias y 0 errores `PASS`; formato `PASS`; suite 181/181 y 1/1 `PASS`; prueba manual real contra la API y la base local, 40 comprobaciones `PASS` (acceso 401/403, crear, Sku duplicado, categoría inexistente/inactiva, validación camelCase, listar, actualizar incluyendo el matiz de D-06, borrar, OpenAPI); revisor genérico en la sesión principal con 3 menores. Observado: borrar una categoría con productos da 500 (T-05) | `dotnet build Agora.slnx` · `dotnet format Agora.slnx --verify-no-changes` · `dotnet test Agora.slnx` · `bash /tmp/claude-1000/s/181545281961/scratchpad/t04/check.sh` | `PASS` | Agente | — |
+| 36 | 2026-12-09 | T-04 | `READY_FOR_REVIEW` | T-04 entregada para revisión. Aprobarla no autoriza T-05 | `docs/contexts/PRD-001-context.md` | — | Agente | — |
 
 ## 9. Cierre
 

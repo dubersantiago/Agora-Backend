@@ -110,6 +110,150 @@ Authorization: Bearer {{adminToken}}
 
 ###
 
+### Productos — flujo completo (ejecutar en orden, después del login del admin de la sección de categorías)
+# GET es público; POST, PUT y DELETE exigen el token del admin (@adminToken). Un producto necesita una categoría
+# activa: aquí se crea una nueva.
+
+# @name createProductCategory
+POST {{api_HostAddress}}/api/categories
+Content-Type: application/json
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "Papelería",
+  "description": "Cuadernos, lápices y más"
+}
+
+###
+
+@productCategoryId = {{createProductCategory.response.body.$.id}}
+
+# Crear (201 + Location)
+# @name createProduct
+POST {{api_HostAddress}}/api/products
+Content-Type: application/json
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "Cuaderno 100 hojas",
+  "sku": "CUA-100",
+  "price": 12.50,
+  "description": "Cuaderno rayado",
+  "barcode": "7501234567890",
+  "categoryId": "{{productCategoryId}}"
+}
+
+###
+
+@productId = {{createProduct.response.body.$.id}}
+
+# SKU duplicado, sin distinguir mayúsculas ni acentos (409)
+POST {{api_HostAddress}}/api/products
+Content-Type: application/json
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "Otro cuaderno",
+  "sku": "cua-100",
+  "price": 5,
+  "categoryId": "{{productCategoryId}}"
+}
+
+###
+
+# Categoría inexistente (400 con error en categoryId)
+POST {{api_HostAddress}}/api/products
+Content-Type: application/json
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "Sin categoría",
+  "sku": "SIN-CAT",
+  "price": 5,
+  "categoryId": "00000000-0000-0000-0000-000000000001"
+}
+
+###
+
+# Datos inválidos (400 con errores por campo)
+POST {{api_HostAddress}}/api/products
+Content-Type: application/json
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "  ",
+  "price": -1.005
+}
+
+###
+
+# Sin token (401)
+POST {{api_HostAddress}}/api/products
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "Sin token",
+  "sku": "SIN-TOKEN",
+  "price": 1,
+  "categoryId": "{{productCategoryId}}"
+}
+
+###
+
+# Listar todos
+GET {{api_HostAddress}}/api/products
+Accept: application/json
+
+###
+
+# Listar solo activos
+GET {{api_HostAddress}}/api/products?isActive=true
+Accept: application/json
+
+###
+
+# Obtener por id (200)
+GET {{api_HostAddress}}/api/products/{{productId}}
+Accept: application/json
+
+###
+
+# Actualizar: reemplaza todos los campos (200)
+PUT {{api_HostAddress}}/api/products/{{productId}}
+Content-Type: application/json
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "Cuaderno 200 hojas",
+  "sku": "CUA-200",
+  "price": 18.75,
+  "description": null,
+  "barcode": null,
+  "categoryId": "{{productCategoryId}}",
+  "isActive": false
+}
+
+###
+
+# Id inexistente (404)
+GET {{api_HostAddress}}/api/products/00000000-0000-0000-0000-000000000001
+Accept: application/json
+
+###
+
+# Eliminar (204)
+DELETE {{api_HostAddress}}/api/products/{{productId}}
+Authorization: Bearer {{adminToken}}
+
+###
+
 # Health
 GET {{api_HostAddress}}/health
 

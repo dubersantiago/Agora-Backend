@@ -4,15 +4,15 @@
 
 - **ID:** PRD-001 (propuesto por el agente: sin spec ni issue; sigue el estilo de CAT-001 y USR-001)
 - **Modo:** normal (migración y cambio de modelo en `AgoraDbContext`, más autorización: áreas siempre en modo normal)
-- **Estado del contexto:** `IN_PROGRESS`
+- **Estado del contexto:** `COMPLETED` (2026-12-09, bitácora fila 45)
 - **Spec / brief:** sin spec — descripción del usuario ("el crud de productos") + respuestas del usuario del 2026-12-09
 - **Área:** `src/domain`, `src/application`, `src/infrastructure` (incl. `Persistence/Migrations`), `src/api`, `tests/UnitTests`
 - **Rama de trabajo:** `development`
 - **Creado:** 2026-12-09
 - **Última actualización:** 2026-12-09
 - **Plan aprobado por el usuario:** sí (2026-12-09, bitácora fila 6); decisiones D-01 a D-07 aprobadas
-- **Tarea activa:** T-05
-- **Autorización de ejecución vigente:** T-05 (2026-12-09, bitácora fila 38); entregada (fila 42), en revisión
+- **Tarea activa:** ninguna
+- **Autorización de ejecución vigente:** ninguna
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 ### Estados
@@ -219,7 +219,7 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
   - **Commit:** `aaa2fc0` (observado con `git log` el 2026-12-09, fila 39; un solo commit con T-03 y T-04, 28 archivos, incluye este contexto)
 
 ### T-05 — Borrar categoría con productos → 409
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-09, bitácora fila 43)
 - **Objetivo:** que borrar una categoría con productos devuelva 409 y no 500 (D-02).
 - **Alcance:** `CategoryInUseException`, captura del error de FK de MySQL en `CategoryRepository.SaveChangesAsync`, manejo en `DeleteCategoryUseCase` con `CategoryErrors.InUse()`, y un test en `DeleteCategoryUseCaseTests` con el flag correspondiente en `FakeCategoryRepository`. Se agrega a `CategoriesController.Delete` el `ProducesResponseType` 409 y un caso en `api.http`.
 - **Archivos previstos:** `src/domain/Categories/CategoryInUseException.cs`, `src/domain/Categories/ICategoryRepository.cs` (doc), `src/infrastructure/Persistence/Repositories/CategoryRepository.cs`, `src/application/Categories/UseCases/{CategoryErrors,DeleteCategoryUseCase}.cs`, `src/api/Controllers/CategoriesController.cs`, `src/api/api.http`, `tests/UnitTests/Application/{FakeCategoryRepository,DeleteCategoryUseCaseTests}.cs`.
@@ -247,7 +247,7 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
     - Prueba manual real, hecha por el agente con la API y la base local → `PASS` (15 comprobaciones): categoría + producto → `DELETE` de la categoría como admin → 409 `application/problem+json` con el mensaje; la categoría y el producto siguen existiendo (GET 200); sin token 401 y usuario sin rol 403; una categoría sin productos se borra (204); una inexistente da 404; tras borrar el producto, la categoría se borra (204) y el GET posterior da 404; `/openapi/v1.json` muestra para `DELETE /api/categories/{id}` `security: Bearer` y las respuestas 204, 401, 403, 404 y 409.
     - Revisor genérico → `PASS` con 2 menores, **hecho por el agente en la sesión principal, sin subagente**: no es independiente. Menores: (a) la traducción solo cubre `RowIsReferenced2` (1451, el código observado en T-02 y en esta prueba); no se tradujo `RowIsReferenced` (1217) porque MySQL no lo emite aquí; (b) la carrera de un producto creado entre la lectura de la categoría y el borrado queda cubierta por la misma FK (da 409), mientras la inversa (categoría borrada durante el alta de un producto) sigue sin traducirse (menor (a) de T-02). No se corrigieron.
   - **Limitaciones / desvíos:** ninguno respecto al plan. Datos de prueba que quedan en la base local: el admin `p5-1796825202@agora.test` y el usuario `p5u-1796825202@agora.test`; categorías y productos de prueba borrados. Scratch: `/tmp/claude-1000/s/181545281961/scratchpad/t05/`. API y contenedor `agora-mysql` detenidos.
-  - **Commit:** pendiente
+  - **Commit:** `fda97df` (informado por el usuario el 2026-12-09, fila 46; contiene este contexto en el estado previo al cierre)
 
 ## 7. Impacto y riesgos
 
@@ -311,16 +311,20 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
 | 40 | 2026-12-09 | T-05 | `IMPLEMENTATION` | `CategoryInUseException` y su traducción en `CategoryRepository`, `DeleteCategoryUseCase` y `CategoryErrors.InUse()`; 409 documentado en `CategoriesController.Delete`; caso en `api.http`; test y flag en el fake. TDD con RED observado | creado `src/domain/Categories/CategoryInUseException.cs`; modificados `ICategoryRepository.cs`, `CategoryRepository.cs`, `CategoryErrors.cs`, `DeleteCategoryUseCase.cs`, `CategoriesController.cs`, `api.http`, `FakeCategoryRepository.cs`, `DeleteCategoryUseCaseTests.cs` | — | Agente | — |
 | 41 | 2026-12-09 | T-05 | `VERIFICATION` | Regresión de Category antes 60/60 y después 61/61 `PASS`; build 0 advertencias y 0 errores `PASS`; formato `PASS`; suite 182/182 y 1/1 `PASS`; prueba manual real contra la API y la base local, 15 comprobaciones `PASS` (409 con categoría con productos, sigue existiendo, 401/403, 204 sin productos, 404, OpenAPI con 409); revisor genérico en la sesión principal con 2 menores | `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` · `dotnet build Agora.slnx` · `dotnet format Agora.slnx --verify-no-changes` · `dotnet test Agora.slnx` · `bash /tmp/claude-1000/s/181545281961/scratchpad/t05/check.sh` | `PASS` | Agente | — |
 | 42 | 2026-12-09 | T-05 | `READY_FOR_REVIEW` | T-05 entregada para revisión. Es la última tarea del plan: aprobarla no cierra el contexto; el cierre se pide aparte | `docs/contexts/PRD-001-context.md` | — | Agente | — |
+| 43 | 2026-12-09 | T-05 | `TASK_APPROVED` | El usuario aprueba T-05. Orden literal: "apruebo T-05, cierra PRD-001". T-05 → `APPROVED`; tarea activa: ninguna. Commit aún pendiente (los archivos de T-05 tienen `git add` pero no commit) | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 44 | 2026-12-09 | — | `VERIFICATION` | Verificación global de cierre: `dotnet build Agora.slnx` 0 advertencias y 0 errores; `dotnet test Agora.slnx` UnitTests 182/182 e IntegrationTests 1/1; ambos encadenados con `&&` terminan con exit 0; `dotnet format Agora.slnx --verify-no-changes` exit 0. Las 8 decisiones (D-01 a D-08) `APPROVED`, ninguna tarea en `CHANGES_REQUESTED` | `dotnet build Agora.slnx && dotnet test Agora.slnx` · `dotnet format Agora.slnx --verify-no-changes` | `PASS` | Agente | — |
+| 45 | 2026-12-09 | — | `CLOSURE` | El usuario pide cerrar (orden de la fila 43). Se cumplen las condiciones de la sección 9. Contexto → `COMPLETED`. Resumen: CRUD de productos completo (dominio, tabla `Products` con migración aplicada en la base local, casos de uso, endpoints `/api/products` con GET públicos y escritura solo `Admin`) y borrado de categorías con productos devuelto como 409; 182 tests de unidad más 1 de integración en verde. **Pendiente fuera del cierre:** el commit de T-05 aún no existe, así que queda "pendiente" en la tabla de commits; cuando el usuario lo informe se registra con un evento `COMMIT` y se completa la tabla | `docs/contexts/PRD-001-context.md` | — | Agente | — |
+| 46 | 2026-12-09 | T-05 | `COMMIT` | El usuario informa el commit de T-05: `fda97df` "feat: implementa manejo de error al eliminar categorías con productos asociados" (verificado con `git log` y `git show --stat`): 10 archivos, 84 inserciones y 13 borrados (`CategoryInUseException`, `CategoryRepository`, `DeleteCategoryUseCase`, `CategoryErrors`, `ICategoryRepository`, `CategoriesController`, `api.http`, los dos archivos de tests y este contexto). El contexto quedó en ese commit en el estado previo al cierre (`IN_PROGRESS`, hasta la fila 42): el cierre (filas 43-45, `COMPLETED`) y esta fila siguen sin commit. Con este hash se completa la tabla de commits de la sección 9 | `git log --oneline -3` · `git show --stat fda97df` | — | Usuario | `fda97df` |
 
 ## 9. Cierre
 
 El contexto pasa a `COMPLETED` solo si se cumplen todas las condiciones:
 
-- [ ] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario.
-- [ ] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`.
-- [ ] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx`
-- [ ] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora.
-- [ ] La bitácora está al día.
+- [x] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario. (T-01 a T-05 `APPROVED`: filas 16, 22, 32, 37 y 43.)
+- [x] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`. (D-01 a D-08 `APPROVED`; el único `CHANGES_REQUESTED`, de T-01, se resolvió en las filas 13-16.)
+- [x] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx` → `PASS` (fila 44).
+- [x] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora. (No hubo ninguna.)
+- [x] La bitácora está al día.
 
 **Excepciones aceptadas:** ninguna
 
@@ -328,4 +332,7 @@ El contexto pasa a `COMPLETED` solo si se cumplen todas las condiciones:
 
 | Commit | Tareas |
 |---|---|
-| — | — |
+| `f7eea76` | T-01 |
+| `9c90338` | T-02 |
+| `aaa2fc0` | T-03 y T-04 (un solo commit) |
+| `fda97df` | T-05 |

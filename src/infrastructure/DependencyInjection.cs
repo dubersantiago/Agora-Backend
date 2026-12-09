@@ -1,5 +1,6 @@
 using application.Users;
 using domain.Categories;
+using domain.Products;
 using infrastructure.Identity;
 using infrastructure.Persistence;
 using infrastructure.Persistence.Repositories;
@@ -24,6 +25,7 @@ public static class DependencyInjection
             options.UseMySql(connectionString, ServerVersion));
 
         services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<IProductRepository, ProductRepository>();
 
         // Identity sin cookies ni UI: la API autentica con JWT (USR-001). Política de contraseña por defecto,
         // email único y sin bloqueo por intentos fallidos (D-03).

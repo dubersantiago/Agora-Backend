@@ -11,8 +11,8 @@
 - **Creado:** 2026-12-09
 - **Última actualización:** 2026-12-09
 - **Plan aprobado por el usuario:** sí (2026-12-09, bitácora fila 6); decisiones D-01 a D-07 aprobadas
-- **Tarea activa:** T-01
-- **Autorización de ejecución vigente:** T-01 (2026-12-09, bitácora fila 7); entregada de nuevo tras los cambios (fila 15), en revisión
+- **Tarea activa:** ninguna
+- **Autorización de ejecución vigente:** ninguna (la verificación puntual de la fila 23 ya se ejecutó)
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 ### Estados
@@ -89,7 +89,7 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
 ## 6. Plan de tareas
 
 ### T-01 — Dominio de productos
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-09, bitácora fila 16)
 - **Objetivo:** entidad `Product` con sus invariantes y el contrato de persistencia.
 - **Alcance:** `Product` (`Create`, `Update`, `Activate`, `Deactivate`), constantes de longitud, `IProductRepository` (`ListAsync`, `GetByIdAsync`, `SkuExistsAsync`, `Add`, `Remove`, `SaveChangesAsync`), `ProductSkuConflictException` y `ProductNotFoundException`. Tests unitarios primero (TDD).
 - **Archivos previstos:** `src/domain/Products/{Product,IProductRepository,ProductSkuConflictException,ProductNotFoundException}.cs`, `tests/UnitTests/Domain/ProductTests.cs`. Ampliado el 2026-12-09 (bitácora filas 11-12): `src/domain/Common/TextRules.cs` (helper compartido) y `src/domain/Categories/Category.cs` (pasa a usarlo, mismos mensajes).
@@ -117,10 +117,10 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
     - Revisor genérico (`references/revisor-generico.md`) → `PASS` con 2 menores, **hecho por el agente en la sesión principal, sin subagente**: no es una revisión independiente. Menores introducidos: (a) `Product.PriceDecimals` es `public` pero solo se usa dentro de la clase; (b) `ProductTests` repite `System.Globalization.CultureInfo.InvariantCulture` en vez de un `using`. No se corrigieron.
   - **Limitaciones / desvíos:** ninguno respecto al plan. Un ajuste dentro de la tarea: los mensajes de `DomainException` del precio máximo usan cultura invariante para que no cambien con la configuración regional. No se valida `CategoryId == Guid.Empty` en el dominio (no estaba en los criterios); T-03 comprobará que la categoría exista.
   - **Cambios del 2026-12-09 (filas 11-15):** se creó `src/domain/Common/TextRules.cs` (`internal`, `Required` y `Optional`) y `Category.cs` y `Product.cs` lo usan; `Category.cs` pasó de 107 a unas 80 líneas y `Product.cs` perdió sus dos helpers privados. Los mensajes de `DomainException` de Category son los mismos (`{label} es obligatorio.` / `{label} no puede superar N caracteres.` con las etiquetas "El nombre de la categoría" y "La descripción de la categoría"). Verificaciones de esta pasada: regresión `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` → 54/54 `PASS` antes y después; `ProductTests` 40/40 `PASS`; build 0/0 `PASS`; `dotnet format --verify-no-changes` `PASS`; suite completa 130/130 + 1/1 `PASS`. Los mensajes se compararon leyendo el diff, no con un test (ningún test los comprueba). Archivos de esta pasada: creado `src/domain/Common/TextRules.cs`; modificados `src/domain/Categories/Category.cs`, `src/domain/Products/Product.cs`. El menor (a) del revisor queda resuelto: `PriceDecimals` y `PriceMax` los usará la validación de T-03.
-  - **Commit:** pendiente
+  - **Commit:** `f7eea76` (observado con `git log` el 2026-12-09, fila 18; el commit también incluye este contexto y `admin-y-categorias-protegidas.md`)
 
 ### T-02 — Persistencia y migración
-- **Estado:** `PENDING`
+- **Estado:** `APPROVED` (2026-12-09, bitácora fila 22)
 - **Objetivo:** tabla `Products` en MySQL y repositorio EF Core.
 - **Alcance:** `DbSet<Product>`, `ProductConfiguration` (precisión del precio, FK obligatoria a `Categories` con borrado restringido, índice único en `Sku`, conversor UTC), migración `AddProducts` generada con `dotnet ef`, `ProductRepository` (misma traducción de errores de MySQL que `CategoryRepository`) y su registro en `DependencyInjection`.
 - **Archivos previstos:** `src/infrastructure/Persistence/{AgoraDbContext.cs,Configurations/ProductConfiguration.cs,Repositories/ProductRepository.cs}`, `src/infrastructure/Persistence/Migrations/*_AddProducts*.cs` y `AgoraDbContextModelSnapshot.cs`, `src/infrastructure/DependencyInjection.cs`.
@@ -128,15 +128,29 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
 - **Decisiones requeridas:** D-05
 - **Nota para esta tarea:** `CategoryConfiguration` define un `UtcConverter` privado (`src/infrastructure/Persistence/Configurations/CategoryConfiguration.cs:11-14`) que `ProductConfiguration` necesita igual. Decidir al autorizar T-02 si se comparte (tocaría `CategoryConfiguration`, sin cambio de esquema) o se repite.
 - **Criterios de aceptación:**
-  - [ ] La migración solo crea `Products` (columnas, FK a `Categories` sin cascada, índice único `IX_Products_Sku`); no toca otras tablas.
-  - [ ] `dotnet ef migrations list` muestra la migración y el modelo no tiene cambios pendientes.
-  - [ ] El script SQL de la migración (`dotnet ef migrations script`) coincide con lo previsto.
+  - [x] La migración solo crea `Products` (columnas, FK a `Categories` sin cascada, índice único `IX_Products_Sku`); no toca otras tablas.
+  - [x] `dotnet ef migrations list` muestra la migración y el modelo no tiene cambios pendientes.
+  - [x] El script SQL de la migración (`dotnet ef migrations script`) coincide con lo previsto.
 - **Verificaciones requeridas:**
-  - [ ] Build y formato como en T-01
-  - [ ] `dotnet ef migrations list` y revisión del script SQL
-  - [ ] Aplicar la migración en la base **local** (`docker compose up -d`) — solo con autorización explícita del usuario
-  - [ ] Revisor genérico
-- **Resultado:** —
+  - [x] Build y formato como en T-01
+  - [x] `dotnet ef migrations list` y revisión del script SQL
+  - [x] Aplicar la migración en la base **local** (`docker compose up -d`) — solo con autorización explícita del usuario
+  - [x] Revisor genérico (hecho en la sesión principal, no como subagente; ver Resultado)
+- **Resultado:**
+  - **Hecho:** `DbSet<Product>` en `AgoraDbContext`; `ProductConfiguration` (tabla `Products`, `Sku` único, `Price` `decimal(10,2)`, límites de texto de D-05, FK obligatoria a `Categories` con `OnDelete(Restrict)`, conversor UTC); `ProductRepository` con la misma traducción de errores de MySQL que `CategoryRepository` (clave duplicada → `ProductSkuConflictException`; `DbUpdateConcurrencyException` → `ProductNotFoundException`); registro de `IProductRepository` en `DependencyInjection`; migración `20261209134540_AddProducts` generada con `dotnet ef migrations add AddProducts --project src/infrastructure --startup-project src/api --output-dir Persistence/Migrations`.
+  - **Archivos:** creados `src/infrastructure/Persistence/Configurations/ProductConfiguration.cs`, `src/infrastructure/Persistence/Repositories/ProductRepository.cs`, `src/infrastructure/Persistence/Migrations/20261209134540_AddProducts.cs`, `src/infrastructure/Persistence/Migrations/20261209134540_AddProducts.Designer.cs` · modificados `src/infrastructure/Persistence/AgoraDbContext.cs`, `src/infrastructure/DependencyInjection.cs`, `src/infrastructure/Persistence/Migrations/AgoraDbContextModelSnapshot.cs` (+58 líneas, 0 borradas) · eliminados ninguno.
+  - **Verificaciones:**
+    - `dotnet build Agora.slnx` → `PASS` (0 advertencias, 0 errores).
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (sin salida).
+    - `dotnet ef migrations list --project src/infrastructure --startup-project src/api --no-build` → `PASS`: muestra `20261209134540_AddProducts` tras las tres anteriores (sin acceso a la base, así que no marca cuáles están aplicadas).
+    - `dotnet ef migrations has-pending-model-changes ...` → `PASS` ("No changes have been made to the model since the last migration").
+    - `dotnet ef migrations script 20261201162617_AddIdentity 20261209134540_AddProducts ...` → `PASS`: un solo `CREATE TABLE Products` (columnas de D-05, `PK_Products`, `FK_Products_Categories_CategoryId ... ON DELETE RESTRICT`), `IX_Products_CategoryId` e `IX_Products_Sku` único, y la fila de `__EFMigrationsHistory`; sin cambios a otras tablas. La migración solo tiene un `DropTable("Products")`, en `Down`.
+    - Regresión: `dotnet test Agora.slnx` → `PASS` (UnitTests 130/130, IntegrationTests 1/1).
+    - Aplicar la migración en la base local → `PASS` (autorizado por el usuario el 2026-12-09, fila 23): `dotnet ef migrations list` mostraba solo `AddProducts` pendiente; `dotnet ef database update --project src/infrastructure --startup-project src/api --no-build` → "Done."; después las cuatro migraciones figuran aplicadas. `SHOW CREATE TABLE Products` coincide con el script: columnas de D-05, `Sku` `utf8mb4_0900_ai_ci`, `UNIQUE KEY IX_Products_Sku`, `FK_Products_Categories_CategoryId ... ON DELETE RESTRICT`.
+    - Prueba del `ProductRepository` real contra la base local → `PASS` (17 comprobaciones, programa desechable fuera del repo: `/tmp/claude-1000/s/181545281961/scratchpad/repocheck/`): `GetById` devuelve todos los campos; `CreatedAt` vuelve como UTC; `SkuExistsAsync` es verdadero con distinta capitalización y sin acentos, falso al excluir el propio id; un Sku repetido (otra capitalización y sin acento) lanza `ProductSkuConflictException`; dos productos con el mismo nombre se permiten; `Update` persiste nombre, precio, categoría, estado y `UpdatedAt`; `ListAsync` filtra por `isActive` y ordena por nombre; un `Update` a un Sku ajeno lanza `ProductSkuConflictException`; insertar con categoría inexistente falla por la FK; borrar la categoría con productos falla (`RowIsReferenced2`); borrar un producto ya borrado lanza `ProductNotFoundException`; los datos de prueba se borraron.
+    - Revisor genérico → `PASS` con 3 menores, **hecho por el agente en la sesión principal, sin subagente**: no es independiente. Menores: (a) si otra petición borra la categoría entre la comprobación de T-03 y el guardado, MySQL lanza una violación de FK (`NoReferencedRow2`) que `ProductRepository` no traduce y sería un 500; es una carrera improbable y `CategoryRepository` tiene la misma clase de hueco; (b) el `UtcConverter` está repetido en `ProductConfiguration` y `CategoryConfiguration`; (c) la unicidad del Sku sin distinguir mayúsculas y acentos depende de la collation de la base: comprobada después contra la base local (`utf8mb4_0900_ai_ci`), ver las verificaciones de arriba.
+  - **Limitaciones / desvíos:** el `UtcConverter` se repitió en `ProductConfiguration` en lugar de compartirse, porque compartirlo toca `CategoryConfiguration` (fuera del alcance); queda como seguimiento si el usuario lo pide (fila 17). La migración quedó aplicada en la base local `agora-mysql` (efecto buscado); no en ningún otro entorno.
+  - **Commit:** pendiente
 
 ### T-03 — Casos de uso y validación
 - **Estado:** `PENDING`
@@ -188,6 +202,7 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
 - **Archivos previstos:** `src/domain/Categories/CategoryInUseException.cs`, `src/domain/Categories/ICategoryRepository.cs` (doc), `src/infrastructure/Persistence/Repositories/CategoryRepository.cs`, `src/application/Categories/UseCases/{CategoryErrors,DeleteCategoryUseCase}.cs`, `src/api/Controllers/CategoriesController.cs`, `src/api/api.http`, `tests/UnitTests/Application/{FakeCategoryRepository,DeleteCategoryUseCaseTests}.cs`.
 - **Dependencias:** T-02
 - **Decisiones requeridas:** ninguna
+- **Nota para esta tarea** (observada en la verificación de T-02): MySQL rechaza el borrado de una categoría con productos con `MySqlErrorCode.RowIsReferenced2` envuelto en una `DbUpdateException`; es el error que `CategoryRepository.SaveChangesAsync` debe traducir.
 - **Criterios de aceptación:**
   - [ ] Borrar una categoría con productos → 409 con mensaje claro y la categoría sigue existiendo.
   - [ ] Borrar una categoría sin productos sigue devolviendo 204; borrar una inexistente, 404.
@@ -233,6 +248,15 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
 | 13 | 2026-12-09 | T-01 | `IMPLEMENTATION` | `TextRules` en `domain/Common`; `Category` y `Product` lo usan. Se agrega la decisión D-08 (reglas de texto de los validadores) y las notas de T-02 y T-03 pedidas por el usuario | creado `src/domain/Common/TextRules.cs`; modificados `src/domain/Categories/Category.cs`, `src/domain/Products/Product.cs`, `docs/contexts/PRD-001-context.md` | — | Agente | — |
 | 14 | 2026-12-09 | T-01 | `VERIFICATION` | Regresión de Category antes del cambio: 54/54 `PASS`. Después: Category 54/54, `ProductTests` 40/40, build 0 advertencias y 0 errores, formato sin cambios, suite completa 130/130 y 1/1: todo `PASS` | `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` · `... ~ProductTests` · `dotnet build Agora.slnx` · `dotnet format Agora.slnx --verify-no-changes` · `dotnet test Agora.slnx` | `PASS` | Agente | — |
 | 15 | 2026-12-09 | T-01 | `READY_FOR_REVIEW` | T-01 entregada de nuevo tras `CHANGES_REQUESTED`. D-08 queda `PENDING` y bloquea T-03, no T-01 ni T-02 | `docs/contexts/PRD-001-context.md` | — | Agente | — |
+| 16 | 2026-12-09 | T-01 | `TASK_APPROVED` | El usuario aprueba T-01. Orden literal: "apruebo T-01, autoriza T-02". T-01 → `APPROVED`. Commit aún pendiente | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 17 | 2026-12-09 | T-02 | `TASK_AUTHORIZED` | El usuario autoriza T-02 (misma orden de la fila 16). Comprobaciones previas: plan aprobado (fila 6); T-01 `APPROVED`; D-05 `APPROVED`; D-08 `PENDING` no la bloquea (solo T-03); sin `SCOPE_CHANGE` significativo pendiente; ninguna otra tarea abierta. La autorización **no** incluye aplicar la migración en la base local: eso necesita una orden aparte. El usuario no resolvió la nota del `UtcConverter` (compartirlo tocaría `CategoryConfiguration`, fuera del alcance de T-02): se repite en `ProductConfiguration` y se deja como seguimiento. Contexto sigue `IN_PROGRESS`; T-02 → `IN_PROGRESS` | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 18 | 2026-12-09 | T-01 | `COMMIT` | Commit `f7eea76` "feat: se implementan reglas de normalización y repositorio para productos" (usuario), observado con `git log` al empezar T-02: 9 archivos (`TextRules`, `Category.cs`, `Product` y su repositorio y excepciones, `ProductTests`, este contexto y `admin-y-categorias-protegidas.md`). El mensaje habla de "repositorio" pero lo que contiene es el contrato `IProductRepository`; la implementación es T-02 | `git log --oneline -4` · `git show --stat f7eea76` | — | Usuario | `f7eea76` |
+| 19 | 2026-12-09 | T-02 | `IMPLEMENTATION` | Persistencia de productos: `DbSet`, `ProductConfiguration`, `ProductRepository`, registro en DI y migración `AddProducts` generada con `dotnet ef` | creados `ProductConfiguration.cs`, `ProductRepository.cs`, `20261209134540_AddProducts.cs` y `.Designer.cs`; modificados `AgoraDbContext.cs`, `DependencyInjection.cs`, `AgoraDbContextModelSnapshot.cs` | — | Agente | — |
+| 20 | 2026-12-09 | T-02 | `VERIFICATION` | Build 0/0 `PASS`; formato `PASS`; `ef migrations list` `PASS`; `has-pending-model-changes` sin cambios `PASS`; script SQL revisado `PASS` (solo crea `Products`, FK restrict, Sku único); suite 130/130 + 1/1 `PASS`; revisor genérico en la sesión principal `PASS` con 3 menores; aplicar la migración en la base local `NOT_RUN` (sin autorización) | `dotnet build Agora.slnx` · `dotnet format Agora.slnx --verify-no-changes` · `dotnet ef migrations list/has-pending-model-changes/script ...` · `dotnet test Agora.slnx` | `PASS` / `NOT_RUN` | Agente | — |
+| 21 | 2026-12-09 | T-02 | `READY_FOR_REVIEW` | T-02 entregada para revisión. Aprobarla no autoriza T-03; T-03 además necesita resolver D-08 y el matiz de D-06 | `docs/contexts/PRD-001-context.md` | — | Agente | — |
+| 22 | 2026-12-09 | T-02 | `TASK_APPROVED` | El usuario aprueba T-02. Orden literal: "apruebo T-02, autorizo aplicar la migración local". T-02 → `APPROVED`; tarea activa: ninguna. Commit aún pendiente | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 23 | 2026-12-09 | T-02 | `TASK_AUTHORIZED` | El usuario autoriza aplicar la migración `AddProducts` en la base **local** (`agora-mysql`) para completar la verificación `NOT_RUN` de T-02. No autoriza T-03 ni aplicarla en otro entorno | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 24 | 2026-12-09 | T-02 | `VERIFICATION` | Migración `AddProducts` aplicada en la base local: `database update` "Done.", las 4 migraciones aplicadas, tabla igual al script. Prueba del `ProductRepository` real con un programa desechable: 17/17 `PASS` (Sku único sin distinguir mayúsculas ni acentos, conflicto y no encontrado traducidos, FK, filtro y orden). Antes `NOT_RUN`; ahora `PASS`. Contenedor `agora-mysql` detenido al terminar; datos de prueba borrados | `dotnet ef database update --project src/infrastructure --startup-project src/api --no-build` · `SHOW CREATE TABLE Products` · `dotnet run` en `/tmp/claude-1000/s/181545281961/scratchpad/repocheck/` | `PASS` | Agente | — |
 
 ## 9. Cierre
 

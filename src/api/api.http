@@ -6,10 +6,30 @@ Accept: application/json
 ###
 
 ### Categorías — flujo completo (ejecutar en orden)
+# GET es público; POST, PUT y DELETE exigen un token con el rol Admin (sin token 401, sin el rol 403).
+
+# Login del admin sembrado: ajusta estas dos variables a ADMIN_EMAIL y ADMIN_PASSWORD de tu .env
+@adminEmail = admin@agora.test
+@adminPassword = Cambia#esto1
+
+# @name loginAdmin
+POST {{api_HostAddress}}/api/auth/login
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+###
+
+@adminToken = {{loginAdmin.response.body.$.accessToken}}
 
 # Crear (201 + Location)
 # @name createCategory
 POST {{api_HostAddress}}/api/categories
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 Accept: application/json
 
@@ -24,6 +44,7 @@ Accept: application/json
 
 # Nombre duplicado, sin distinguir mayúsculas ni acentos (409)
 POST {{api_HostAddress}}/api/categories
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 Accept: application/json
 
@@ -35,6 +56,7 @@ Accept: application/json
 
 # Datos inválidos (400 con errores por campo)
 POST {{api_HostAddress}}/api/categories
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 Accept: application/json
 
@@ -64,6 +86,7 @@ Accept: application/json
 
 # Actualizar (200)
 PUT {{api_HostAddress}}/api/categories/{{categoryId}}
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 Accept: application/json
 
@@ -83,6 +106,7 @@ Accept: application/json
 
 # Eliminar (204)
 DELETE {{api_HostAddress}}/api/categories/{{categoryId}}
+Authorization: Bearer {{adminToken}}
 
 ###
 

@@ -1,0 +1,221 @@
+# PRD-001 — Context: Administración de productos (CRUD)
+
+## 1. Estado general
+
+- **ID:** PRD-001 (propuesto por el agente: sin spec ni issue; sigue el estilo de CAT-001 y USR-001)
+- **Modo:** normal (migración y cambio de modelo en `AgoraDbContext`, más autorización: áreas siempre en modo normal)
+- **Estado del contexto:** `AWAITING_PLAN_APPROVAL`
+- **Spec / brief:** sin spec — descripción del usuario ("el crud de productos") + respuestas del usuario del 2026-12-09
+- **Área:** `src/domain`, `src/application`, `src/infrastructure` (incl. `Persistence/Migrations`), `src/api`, `tests/UnitTests`
+- **Rama de trabajo:** `development`
+- **Creado:** 2026-12-09
+- **Última actualización:** 2026-12-09
+- **Plan aprobado por el usuario:** no (decisiones D-05 a D-07 aprobadas el 2026-12-09; falta la aprobación explícita del plan)
+- **Tarea activa:** ninguna
+- **Autorización de ejecución vigente:** ninguna
+- **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
+
+### Estados
+
+**Contexto:** `PLANNING` · `AWAITING_PLAN_APPROVAL` · `PLAN_APPROVED` · `IN_PROGRESS` · `BLOCKED` · `COMPLETED` (significados en la plantilla `sdd-planificacion/templates/context-template.md`).
+
+**Tarea:** `PENDING` · `AUTHORIZED` · `IN_PROGRESS` · `READY_FOR_REVIEW` · `CHANGES_REQUESTED` · `APPROVED` (no autoriza la siguiente) · `BLOCKED` · `DESCOPED`.
+
+## 2. Objetivo y alcance
+
+### Objetivo
+Exponer en la API la administración de productos (crear, listar, obtener por id, actualizar y eliminar), persistidos en MySQL con EF Core, siguiendo el mismo patrón por capas que Categories.
+
+### Incluye
+- Entidad `Product` con sus invariantes y su repositorio (interfaz en `domain`, implementación en `infrastructure`).
+- Tabla `Products` con migración nueva: FK obligatoria a `Categories` e índice único en `Sku`.
+- Casos de uso, commands, validadores y DTOs de productos; `ProductsController` y sus requests.
+- Rechazar con 409 el borrado de una categoría que tiene productos (D-02).
+- Tests unitarios (dominio, validadores, casos de uso) y sección de productos en `src/api/api.http`.
+
+### No incluye
+- Stock, impuestos, imágenes, variantes ni búsqueda o paginación (no pedidos).
+- Filtrar la lista por categoría (no pedido; la lista solo filtra por `isActive`, igual que Categories).
+- Proteger los endpoints de Categories ni emitir el rol en el token: eso es la tarea T2 pendiente de `docs/odd/tasks/admin-y-categorias-protegidas.md` (ver D-07).
+
+### Restricciones
+- Arquitectura por capas y reglas de `docs/contexts/_config.md` (un caso de uso = una clase con `ExecuteAsync`; commands solo en escrituras con cuerpo; migración generada con `dotnet ef`, nunca a mano).
+- Solución mínima: sin abstracciones ni patrones que Categories no use (memoria `evitar-sobreingenieria`).
+
+## 3. Fuentes consultadas
+
+- **Brief:** ninguno.
+- **Documentos indicados con @:** ninguno.
+- **Archivos del proyecto leídos:** `CLAUDE.md`, `docs/contexts/_config.md`, `docs/contexts/CAT-001-context.md` (cabecera), `docs/odd/config.md`, `docs/odd/tasks/admin-y-categorias-protegidas.md`, `src/domain/Categories/*`, `src/application/Categories/**`, `src/application/Common/*`, `src/application/DependencyInjection.cs`, `src/api/Controllers/{ApiControllerBase,CategoriesController}.cs`, `src/api/Contracts/Categories/*`, `src/api/Program.cs`, `src/api/api.http`, `src/infrastructure/DependencyInjection.cs`, `src/infrastructure/Identity/{AppRoles,JwtTokenGenerator}.cs`, `src/infrastructure/Persistence/{AgoraDbContext,Configurations/CategoryConfiguration,Repositories/CategoryRepository}.cs`, `tests/UnitTests/Application/FakeCategoryRepository.cs` (cabecera).
+- **Contratos e interfaces:** campos de `Product`, relación con categoría, acceso y unicidad → indicado por el usuario (2026-12-09, D-01 a D-04). Rutas, límites de longitud, precisión del precio, forma de la respuesta y códigos de error → **no verificado**: no hay spec; se proponen en D-05 y D-06 para que el usuario los apruebe. `/openapi/v1.json` no se consultó (la API no se ejecutó).
+- **Material de referencia:** no aplica.
+
+## 4. Estado actual verificado
+
+> Fuente: lectura de código. No se ejecutó nada.
+
+- Patrón a replicar: `Category` es una entidad con constructor privado, `Create`/`Update`/`Activate`/`Deactivate`, `Touch()` para `UpdatedAt` y constantes de longitud (`src/domain/Categories/Category.cs:5-72`). El repositorio expone `ListAsync(bool? isActive)`, `GetByIdAsync` con seguimiento, `Add`, `Remove` y `SaveChangesAsync` con dos excepciones de dominio (`src/domain/Categories/ICategoryRepository.cs:6-35`).
+- `CategoryRepository.SaveChangesAsync` traduce `DbUpdateConcurrencyException` a "no encontrada" y la clave duplicada de MySQL (`MySqlErrorCode.DuplicateKeyEntry`) a conflicto (`src/infrastructure/Persistence/Repositories/CategoryRepository.cs:41-58`). El conflicto de Sku usaría el mismo mecanismo.
+- Los controllers traducen `Result`/`Error` con `ToProblem` (`src/api/Controllers/ApiControllerBase.cs:12-20`); `Error.Validation` agrupa mensajes por campo (`src/application/Common/Result.cs`). Los casos de uso se registran a mano en `src/application/DependencyInjection.cs:12-18`; los validadores, por ensamblado (`:20`).
+- `AgoraDbContext` aplica todas las `IEntityTypeConfiguration` del ensamblado (`src/infrastructure/Persistence/AgoraDbContext.cs:18`); solo falta el `DbSet<Product>`. Las fechas usan un `ValueConverter` a UTC (`CategoryConfiguration.cs:11-14`) que habría que repetir.
+- **Hoy `CategoriesController` no tiene `[Authorize]`** (grep de `Authorize` solo encuentra `AuthController.cs:52`). El token **no incluye roles**: `JwtTokenGenerator.cs:28-33` solo emite `sub`, `email` y `jti`. Además `Program.cs:44` fija `MapInboundClaims = false` sin `RoleClaimType`. La tarea T2 de `docs/odd/tasks/admin-y-categorias-protegidas.md` (rol en el token + `[Authorize]` en categorías) figura `pending`. Existen `AppRoles.Admin` y el `AdminSeeder` (commit `c5d606d`).
+- `DeleteCategoryUseCase` no contempla productos: con una FK de `Products` a `Categories`, borrar una categoría con productos lanzaría `DbUpdateException` y respondería 500 (`src/application/Categories/UseCases/DeleteCategoryUseCase.cs:6-29`).
+- Tests existentes de categorías: `tests/UnitTests/Application/*Category*Tests.cs`, `FakeCategoryRepository.cs`, `tests/UnitTests/Domain/CategoryTests.cs`.
+
+## 5. Decisiones
+
+| ID | Decisión | Opciones | Recomendación | Decisión final | Bloquea | Estado | Fecha | Quién |
+|---|---|---|---|---|---|---|---|---|
+| D-01 | Campos del producto | — | — | `Id`, `Name`, `Sku`, `Price`, `Description`, `Barcode`, `CategoryId`, `IsActive`, `CreatedAt`, `UpdatedAt` | — | `APPROVED` | 2026-12-09 | Usuario |
+| D-02 | Relación con categoría | Obligatoria · opcional · ninguna | Obligatoria | Obligatoria: todo producto lleva `CategoryId`; el alta falla si la categoría no existe; borrar una categoría con productos se rechaza con 409 | — | `APPROVED` | 2026-12-09 | Usuario |
+| D-03 | Acceso | GET público + escritura Admin · todo público · todo con token | GET público + escritura Admin | GET público; POST, PUT y DELETE solo `Admin` (la forma de lograrlo está en D-07) | — | `APPROVED` | 2026-12-09 | Usuario |
+| D-04 | Unicidad | Solo Sku · solo Name · nada | Solo Sku | Solo `Sku`, sin distinguir mayúsculas ni acentos (collation, como `Category.Name`); `Name` puede repetirse | — | `APPROVED` | 2026-12-09 | Usuario |
+| D-05 | Límites, obligatoriedad y forma de la API | a) lo propuesto abajo · b) otros valores | a) | a) lo propuesto abajo, sin cambios | — | `APPROVED` | 2026-12-09 | Usuario |
+| D-06 | Validación de la categoría al crear/actualizar | a) 400 con error en `categoryId` si no existe, y se permite una categoría inactiva · b) 404 · c) 400 y además exigir categoría activa | a) | c) 400 con error en `categoryId` si la categoría no existe **o está inactiva** | — | `APPROVED` | 2026-12-09 | Usuario |
+| D-07 | Cómo cumplir "escritura solo Admin" si el token aún no lleva el rol | a) hacer primero la T2 de ODD y luego poner `[Authorize(Roles = AppRoles.Admin)]` en T-04 · b) publicar los endpoints de productos abiertos y protegerlos junto con Categories en la T2 de ODD · c) incluir el rol en el token dentro de este trabajo | a) | a) la T2 de ODD se hace antes de T-04; T-04 pone `[Authorize(Roles = AppRoles.Admin)]` en POST/PUT/DELETE | T-04 (hasta que la T2 de ODD esté hecha) | `APPROVED` | 2026-12-09 | Usuario |
+
+**D-05 aprobada** (nada de esto lo dio la spec; lo propuso el agente y lo aprobó el usuario):
+
+- `Name`: obligatorio, máx. 100 (igual que Category). `Description`: opcional, máx. 500.
+- `Sku`: obligatorio, máx. 50, recortado de espacios. `Barcode`: opcional, máx. 50 (no único, por D-04).
+- `Price`: obligatorio, ≥ 0, hasta 2 decimales y máximo 9,999,999.99 (`decimal(10,2)`).
+- Rutas: `GET/POST /api/products`, `GET/PUT/DELETE /api/products/{id}`. JSON en camelCase.
+- Respuesta: `id, name, sku, price, description, barcode, categoryId, isActive, createdAt, updatedAt`. No incluye el nombre de la categoría.
+- Alta: el producto nace activo (como Category). `PUT` reemplaza todos los campos e `isActive` es obligatorio.
+- Lista: filtro opcional `?isActive=`, ordenada por `name`.
+- Errores: 400 validación, 404 no existe, 409 `Sku` duplicado. Borrado físico (204), como Categories.
+
+## 6. Plan de tareas
+
+### T-01 — Dominio de productos
+- **Estado:** `PENDING`
+- **Objetivo:** entidad `Product` con sus invariantes y el contrato de persistencia.
+- **Alcance:** `Product` (`Create`, `Update`, `Activate`, `Deactivate`), constantes de longitud, `IProductRepository` (`ListAsync`, `GetByIdAsync`, `SkuExistsAsync`, `Add`, `Remove`, `SaveChangesAsync`), `ProductSkuConflictException` y `ProductNotFoundException`. Tests unitarios primero (TDD).
+- **Archivos previstos:** `src/domain/Products/{Product,IProductRepository,ProductSkuConflictException,ProductNotFoundException}.cs`, `tests/UnitTests/Domain/ProductTests.cs`.
+- **Dependencias:** ninguna
+- **Decisiones requeridas:** D-05
+- **Criterios de aceptación:**
+  - [ ] `Create` devuelve un producto activo, con `Id` nuevo, `CreatedAt` en UTC, textos recortados y `Description`/`Barcode` vacíos como nulos.
+  - [ ] `Create` y `Update` lanzan `DomainException` si falta el nombre o el Sku, si algún texto supera su límite o si el precio es negativo, tiene más de 2 decimales o supera el máximo.
+  - [ ] `Update` no deja la entidad a medio cambiar si una validación falla y fija `UpdatedAt`; `Activate`/`Deactivate` son idempotentes.
+- **Verificaciones requeridas:**
+  - [ ] `dotnet build Agora.slnx` (0 errores, 0 advertencias)
+  - [ ] `dotnet format Agora.slnx --verify-no-changes` (fallas preexistentes conocidas en `Program.cs` según `_config.md`)
+  - [ ] `dotnet test Agora.slnx --filter "FullyQualifiedName~ProductTests"`
+  - [ ] Revisor genérico de `sdd-verificacion`
+- **Resultado:** —
+
+### T-02 — Persistencia y migración
+- **Estado:** `PENDING`
+- **Objetivo:** tabla `Products` en MySQL y repositorio EF Core.
+- **Alcance:** `DbSet<Product>`, `ProductConfiguration` (precisión del precio, FK obligatoria a `Categories` con borrado restringido, índice único en `Sku`, conversor UTC), migración `AddProducts` generada con `dotnet ef`, `ProductRepository` (misma traducción de errores de MySQL que `CategoryRepository`) y su registro en `DependencyInjection`.
+- **Archivos previstos:** `src/infrastructure/Persistence/{AgoraDbContext.cs,Configurations/ProductConfiguration.cs,Repositories/ProductRepository.cs}`, `src/infrastructure/Persistence/Migrations/*_AddProducts*.cs` y `AgoraDbContextModelSnapshot.cs`, `src/infrastructure/DependencyInjection.cs`.
+- **Dependencias:** T-01
+- **Decisiones requeridas:** D-05
+- **Criterios de aceptación:**
+  - [ ] La migración solo crea `Products` (columnas, FK a `Categories` sin cascada, índice único `IX_Products_Sku`); no toca otras tablas.
+  - [ ] `dotnet ef migrations list` muestra la migración y el modelo no tiene cambios pendientes.
+  - [ ] El script SQL de la migración (`dotnet ef migrations script`) coincide con lo previsto.
+- **Verificaciones requeridas:**
+  - [ ] Build y formato como en T-01
+  - [ ] `dotnet ef migrations list` y revisión del script SQL
+  - [ ] Aplicar la migración en la base **local** (`docker compose up -d`) — solo con autorización explícita del usuario
+  - [ ] Revisor genérico
+- **Resultado:** —
+
+### T-03 — Casos de uso y validación
+- **Estado:** `PENDING`
+- **Objetivo:** la lógica de aplicación de los cinco endpoints.
+- **Alcance:** `CreateProductCommand`, `UpdateProductCommand`, `ProductResponse`, `ProductErrors`, reglas y validadores, y los casos de uso `Create`, `Update`, `Delete`, `GetById` y `List`. Crear y actualizar comprueban la categoría con `ICategoryRepository.GetByIdAsync` (según D-06) y el Sku con `SkuExistsAsync` y con `ProductSkuConflictException`. Registro en `DependencyInjection`. Tests con un `FakeProductRepository` (TDD).
+- **Archivos previstos:** `src/application/Products/{Commands,Dtos,UseCases,Validators}/*.cs`, `src/application/DependencyInjection.cs`, `tests/UnitTests/Application/{FakeProductRepository,ProductValidatorsTests,CreateProductUseCaseTests,UpdateProductUseCaseTests,DeleteProductUseCaseTests,GetProductByIdUseCaseTests,ListProductsUseCaseTests}.cs`.
+- **Dependencias:** T-01
+- **Decisiones requeridas:** D-05, D-06
+- **Criterios de aceptación:**
+  - [ ] Datos inválidos → error de validación por campo, sin llamar al repositorio.
+  - [ ] Categoría inexistente o inactiva → error de validación en `categoryId` (D-06); Sku repetido (comprobación o conflicto al guardar) → conflicto; producto inexistente → no encontrado (incluido el borrado concurrente).
+  - [ ] `Update` conserva `Id` y `CreatedAt`; `List` filtra por `isActive` y ordena por nombre.
+- **Verificaciones requeridas:**
+  - [ ] Build y formato como en T-01
+  - [ ] Regresión: `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` antes de tocar `DependencyInjection`
+  - [ ] `dotnet test Agora.slnx --filter "FullyQualifiedName~Product"`
+  - [ ] Revisor genérico
+- **Resultado:** —
+
+### T-04 — Endpoints HTTP
+- **Estado:** `PENDING`
+- **Objetivo:** exponer el CRUD en `/api/products` con el acceso de D-03.
+- **Alcance:** `ProductsController`, `CreateProductRequest`, `UpdateProductRequest` (campos nullable donde el patrón lo hace) y la sección de productos en `api.http`. La protección `[Authorize(Roles = AppRoles.Admin)]` en POST/PUT/DELETE se hace según D-07.
+- **Archivos previstos:** `src/api/Controllers/ProductsController.cs`, `src/api/Contracts/Products/*.cs`, `src/api/api.http`.
+- **Dependencias:** T-02, T-03 y, fuera de este contexto, la T2 de `docs/odd/tasks/admin-y-categorias-protegidas.md` (rol `Admin` en el token), por D-07
+- **Decisiones requeridas:** D-05, D-07
+- **Criterios de aceptación:**
+  - [ ] Los cinco endpoints responden con los códigos de D-05 y errores como `ProblemDetails` (camelCase en las claves de validación).
+  - [ ] `/openapi/v1.json` documenta los endpoints y las respuestas.
+  - [ ] El acceso queda según D-07 (sin token, con token sin rol `Admin` y con token de admin, si D-07 = a).
+- **Verificaciones requeridas:**
+  - [ ] Build y formato como en T-01
+  - [ ] Prueba manual (usuario o agente con la base local): `docker compose up -d` → `dotnet run --project src/api` → flujo de `api.http` y `/scalar`
+  - [ ] `dotnet test Agora.slnx` completo
+  - [ ] Revisor genérico
+- **Resultado:** —
+
+### T-05 — Borrar categoría con productos → 409
+- **Estado:** `PENDING`
+- **Objetivo:** que borrar una categoría con productos devuelva 409 y no 500 (D-02).
+- **Alcance:** `CategoryInUseException`, captura del error de FK de MySQL en `CategoryRepository.SaveChangesAsync`, manejo en `DeleteCategoryUseCase` con `CategoryErrors.InUse()`, y un test en `DeleteCategoryUseCaseTests` con el flag correspondiente en `FakeCategoryRepository`. Se agrega a `CategoriesController.Delete` el `ProducesResponseType` 409 y un caso en `api.http`.
+- **Archivos previstos:** `src/domain/Categories/CategoryInUseException.cs`, `src/domain/Categories/ICategoryRepository.cs` (doc), `src/infrastructure/Persistence/Repositories/CategoryRepository.cs`, `src/application/Categories/UseCases/{CategoryErrors,DeleteCategoryUseCase}.cs`, `src/api/Controllers/CategoriesController.cs`, `src/api/api.http`, `tests/UnitTests/Application/{FakeCategoryRepository,DeleteCategoryUseCaseTests}.cs`.
+- **Dependencias:** T-02
+- **Decisiones requeridas:** ninguna
+- **Criterios de aceptación:**
+  - [ ] Borrar una categoría con productos → 409 con mensaje claro y la categoría sigue existiendo.
+  - [ ] Borrar una categoría sin productos sigue devolviendo 204; borrar una inexistente, 404.
+- **Verificaciones requeridas:**
+  - [ ] Regresión: `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` **antes** de modificar
+  - [ ] Build y formato como en T-01
+  - [ ] Prueba manual contra la base local: crear categoría + producto → `DELETE` de la categoría → 409
+  - [ ] Revisor genérico
+- **Resultado:** —
+
+## 7. Impacto y riesgos
+
+- **Tipo de cambio:** mixto (aditivo, más un ajuste menor al borrado de categorías en T-05).
+- **Archivos que NO cambian:** `Category.cs`, `ICategoryRepository` (salvo la documentación en T-05), `CategoryConfiguration`, migraciones existentes, Identity/JWT y `Program.cs`.
+- **Tests que pueden fallar:** `DeleteCategoryUseCaseTests` y las clases que usan `FakeCategoryRepository` (T-05 agrega un miembro al fake; no debería romper nada, se corre la regresión antes).
+- **Dependencias externas afectadas:** `GET/POST/PUT/DELETE /api/categories` solo en el 409 nuevo del borrado.
+- **Riesgos:**
+  - **Admin-only sin rol en el token:** hoy `[Authorize(Roles = "Admin")]` rechazaría con 403 incluso al admin sembrado → D-07.
+  - **Migración:** es una tabla nueva, así que no pone en riesgo datos existentes; se aplica solo en la base local y con autorización.
+  - **Collation del Sku:** la unicidad sin distinguir mayúsculas depende de la collation de la columna (igual que `Categories.Name`); se verifica contra la base real en T-04, no con el fake.
+  - **FK con borrado restringido:** si más adelante se quiere borrar categorías "en cascada", hará falta otra migración.
+- **Observaciones fuera de alcance (no tocar sin pedirlo):**
+  - Los endpoints de Categories siguen abiertos hasta que se haga la T2 de ODD.
+  - `src/api/api.http` conserva un `GET /weatherforecast/` que ya no existe en la API.
+  - `docs/odd/tasks/admin-y-categorias-protegidas.md` está en la rama con T2 pendiente; no se modifica desde este contexto.
+
+## 8. Bitácora
+
+| # | Fecha | Tarea | Evento | Detalle | Archivos / comandos | Verificación | Quién | Commit |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2026-12-09 | — | `PLANNING` | Contexto creado a partir de la petición "el crud de productos". Las decisiones D-01 a D-04 las respondió el usuario con 4 preguntas | `docs/contexts/PRD-001-context.md` | Se leyó el código de Categories, Identity/JWT, la configuración SDD y ODD (ver §3). No se ejecutó nada | Agente | — |
+| 2 | 2026-12-09 | — | `DECISION` | D-05 aprobada: opción a), los límites y la forma de la API propuestos, sin cambios | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 3 | 2026-12-09 | — | `DECISION` | D-06 aprobada: opción c) (400 en `categoryId` si la categoría no existe o está inactiva). Distinta de la recomendación del agente (a) | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 4 | 2026-12-09 | T-04 | `DECISION` | D-07 aprobada: opción a). T-04 queda condicionada a que la T2 de ODD (rol en el token) esté hecha; se agregó como dependencia externa de T-04. No es un cambio de alcance | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 5 | 2026-12-09 | — | `SCOPE_CHANGE` | Menor: PRD-001 queda en pausa mientras se cierra la T2 de ODD (orden del usuario: "sí, retoma ODD y haz la T2"). No hay tarea autorizada ni plan aprobado; D-01 a D-07 siguen aprobadas | `docs/odd/tasks/admin-y-categorias-protegidas.md` | — | Usuario | — |
+
+## 9. Cierre
+
+El contexto pasa a `COMPLETED` solo si se cumplen todas las condiciones:
+
+- [ ] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario.
+- [ ] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`.
+- [ ] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx`
+- [ ] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora.
+- [ ] La bitácora está al día.
+
+**Excepciones aceptadas:** ninguna
+
+**Commits:**
+
+| Commit | Tareas |
+|---|---|
+| — | — |

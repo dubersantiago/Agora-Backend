@@ -13,7 +13,10 @@ public sealed class JwtTokenGenerator(JwtSettings settings, TimeProvider timePro
 
     private readonly JsonWebTokenHandler _handler = new();
 
-    public LoginResponse Generate(UserResponse user)
+    /// <summary>Nombre del claim con los roles; <c>Program.cs</c> lo usa como <c>RoleClaimType</c> al validar.</summary>
+    public const string RoleClaim = "role";
+
+    public LoginResponse Generate(UserResponse user, IReadOnlyList<string> roles)
     {
         // Truncado a segundos, como los claims iat/nbf/exp: expiresAt coincide exactamente con el exp del token.
         var now = DateTimeOffset.FromUnixTimeSeconds(timeProvider.GetUtcNow().ToUnixTimeSeconds()).UtcDateTime;
@@ -32,6 +35,7 @@ public sealed class JwtTokenGenerator(JwtSettings settings, TimeProvider timePro
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
                 new Claim(JwtRegisteredClaimNames.Email, user.Email),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                .. roles.Select(role => new Claim(RoleClaim, role)),
             ]),
         });
 

@@ -24,4 +24,7 @@ public interface IUserAccounts
     /// cuál de las dos falló).
     /// </summary>
     Task<UserResponse?> FindByCredentialsAsync(string email, string password, CancellationToken cancellationToken);
+
+    /// <summary>Nombres de los roles del usuario; vacío si no tiene ninguno.</summary>
+    Task<IReadOnlyList<string>> GetRolesAsync(Guid userId, CancellationToken cancellationToken);
 }

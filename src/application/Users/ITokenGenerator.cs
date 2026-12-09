@@ -5,5 +5,6 @@ namespace application.Users;
 /// <summary>Emite el access token del usuario autenticado (USR-001 D-01, D-04). La implementa infraestructura.</summary>
 public interface ITokenGenerator
 {
-    LoginResponse Generate(UserResponse user);
+    /// <summary>Genera el token; <paramref name="roles"/> viajan en el claim <c>role</c> (uno por rol).</summary>
+    LoginResponse Generate(UserResponse user, IReadOnlyList<string> roles);
 }

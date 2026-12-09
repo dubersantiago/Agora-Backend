@@ -32,6 +32,28 @@ public class LoginUseCaseTests
     }
 
     [Fact]
+    public async Task UserWithRoles_TokenReceivesThoseRoles()
+    {
+        _accounts.Roles = ["Admin"];
+
+        var result = await _useCase.ExecuteAsync(new LoginCommand("ana@agora.test", "Clave#1"));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(Ana.Id, _accounts.LastRolesUserId);
+        Assert.Equal(["Admin"], _tokens.LastRoles);
+    }
+
+    [Fact]
+    public async Task UserWithoutRoles_TokenReceivesEmptyRoles()
+    {
+        var result = await _useCase.ExecuteAsync(new LoginCommand("ana@agora.test", "Clave#1"));
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(_tokens.LastRoles);
+        Assert.Empty(_tokens.LastRoles);
+    }
+
+    [Fact]
     public async Task PasswordIsNotTrimmed()
     {
         _accounts.ValidPassword = " Clave#1 ";
@@ -54,6 +76,7 @@ public class LoginUseCaseTests
         Assert.Equal(ErrorType.Unauthorized, result.Error!.Type);
         Assert.Equal("Email o contraseña incorrectos.", result.Error.Message);
         Assert.Null(_tokens.LastUser);
+        Assert.Null(_accounts.LastRolesUserId);
     }
 
     [Fact]

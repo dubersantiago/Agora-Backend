@@ -27,6 +27,7 @@ public sealed class LoginUseCase(
             return Error.Unauthorized("Email o contraseña incorrectos.");
         }
 
-        return tokenGenerator.Generate(user);
+        var roles = await accounts.GetRolesAsync(user.Id, cancellationToken);
+        return tokenGenerator.Generate(user, roles);
     }
 }

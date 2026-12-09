@@ -69,6 +69,14 @@ public sealed class UserAccounts(UserManager<ApplicationUser> userManager) : IUs
         return new UserResponse(user.Id, user.Email!, user.FullName);
     }
 
+    public async Task<IReadOnlyList<string>> GetRolesAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        return user is null ? [] : (await userManager.GetRolesAsync(user)).ToList();
+    }
+
     private static Error DuplicateEmail() => Error.Conflict("Ya existe un usuario con ese email.");
 
     /// <summary>

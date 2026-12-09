@@ -48,6 +48,9 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
             ValidAudience = jwt.Audience,
             IssuerSigningKey = jwt.CreateSigningKey(),
             ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            // Con MapInboundClaims = false el rol llega como "role", no como ClaimTypes.Role: sin esto
+            // [Authorize(Roles = ...)] nunca reconocería el rol.
+            RoleClaimType = JwtTokenGenerator.RoleClaim,
             // El token lo emite este mismo servidor: sin margen, vence exactamente en expiresAt.
             ClockSkew = TimeSpan.Zero,
         };

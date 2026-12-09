@@ -36,6 +36,18 @@ internal sealed class FakeUserAccounts : IUserAccounts
 
     public string? LastFindEmail { get; private set; }
 
+    /// <summary>Roles que devuelve <see cref="GetRolesAsync"/> para cualquier usuario.</summary>
+    public IReadOnlyList<string> Roles { get; set; } = [];
+
+    public Guid? LastRolesUserId { get; private set; }
+
+    public Task<IReadOnlyList<string>> GetRolesAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        Calls++;
+        LastRolesUserId = userId;
+        return Task.FromResult(Roles);
+    }
+
     public Task<UserResponse?> FindByCredentialsAsync(
         string email,
         string password,

@@ -57,6 +57,12 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
     });
 builder.Services.AddAuthorization();
 
+// CORS: solo los orígenes de CORS_ORIGINS (separados por coma, sin barra final). Vacío = ningún origen cruzado.
+var corsOrigins = (builder.Configuration["CORS_ORIGINS"] ?? "")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+    policy.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod()));
+
 var app = builder.Build();
 
 // Crea el rol Admin y el usuario admin de ADMIN_* si faltan (idempotente). dotnet ef no llega hasta aquí.
@@ -85,6 +91,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// Antes de la autenticación: el preflight OPTIONS no lleva token.
+app.UseCors();
 
 app.UseAuthentication();
 app.UseAuthorization();

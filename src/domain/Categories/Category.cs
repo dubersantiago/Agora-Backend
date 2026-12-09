@@ -71,37 +71,9 @@ public sealed class Category
 
     private void Touch() => UpdatedAt = DateTime.UtcNow;
 
-    private static string NormalizeName(string name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            throw new DomainException("El nombre de la categoría es obligatorio.");
-        }
+    private static string NormalizeName(string name) =>
+        TextRules.Required(name, NameMaxLength, "El nombre de la categoría");
 
-        var trimmed = name.Trim();
-        if (trimmed.Length > NameMaxLength)
-        {
-            throw new DomainException(
-                $"El nombre de la categoría no puede superar {NameMaxLength} caracteres.");
-        }
-
-        return trimmed;
-    }
-
-    private static string? NormalizeDescription(string? description)
-    {
-        if (string.IsNullOrWhiteSpace(description))
-        {
-            return null;
-        }
-
-        var trimmed = description.Trim();
-        if (trimmed.Length > DescriptionMaxLength)
-        {
-            throw new DomainException(
-                $"La descripción de la categoría no puede superar {DescriptionMaxLength} caracteres.");
-        }
-
-        return trimmed;
-    }
+    private static string? NormalizeDescription(string? description) =>
+        TextRules.Optional(description, DescriptionMaxLength, "La descripción de la categoría");
 }

@@ -4,15 +4,15 @@
 
 - **ID:** PRD-001 (propuesto por el agente: sin spec ni issue; sigue el estilo de CAT-001 y USR-001)
 - **Modo:** normal (migración y cambio de modelo en `AgoraDbContext`, más autorización: áreas siempre en modo normal)
-- **Estado del contexto:** `AWAITING_PLAN_APPROVAL`
+- **Estado del contexto:** `IN_PROGRESS`
 - **Spec / brief:** sin spec — descripción del usuario ("el crud de productos") + respuestas del usuario del 2026-12-09
 - **Área:** `src/domain`, `src/application`, `src/infrastructure` (incl. `Persistence/Migrations`), `src/api`, `tests/UnitTests`
 - **Rama de trabajo:** `development`
 - **Creado:** 2026-12-09
 - **Última actualización:** 2026-12-09
-- **Plan aprobado por el usuario:** no (decisiones D-05 a D-07 aprobadas el 2026-12-09; falta la aprobación explícita del plan)
-- **Tarea activa:** ninguna
-- **Autorización de ejecución vigente:** ninguna
+- **Plan aprobado por el usuario:** sí (2026-12-09, bitácora fila 6); decisiones D-01 a D-07 aprobadas
+- **Tarea activa:** T-01
+- **Autorización de ejecución vigente:** T-01 (2026-12-09, bitácora fila 7); entregada de nuevo tras los cambios (fila 15), en revisión
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 ### Estados
@@ -73,6 +73,7 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
 | D-05 | Límites, obligatoriedad y forma de la API | a) lo propuesto abajo · b) otros valores | a) | a) lo propuesto abajo, sin cambios | — | `APPROVED` | 2026-12-09 | Usuario |
 | D-06 | Validación de la categoría al crear/actualizar | a) 400 con error en `categoryId` si no existe, y se permite una categoría inactiva · b) 404 · c) 400 y además exigir categoría activa | a) | c) 400 con error en `categoryId` si la categoría no existe **o está inactiva** | — | `APPROVED` | 2026-12-09 | Usuario |
 | D-07 | Cómo cumplir "escritura solo Admin" si el token aún no lleva el rol | a) hacer primero la T2 de ODD y luego poner `[Authorize(Roles = AppRoles.Admin)]` en T-04 · b) publicar los endpoints de productos abiertos y protegerlos junto con Categories en la T2 de ODD · c) incluir el rol en el token dentro de este trabajo | a) | a) la T2 de ODD se hace antes de T-04; T-04 pone `[Authorize(Roles = AppRoles.Admin)]` en POST/PUT/DELETE | T-04 (hasta que la T2 de ODD esté hecha) | `APPROVED` | 2026-12-09 | Usuario |
+| D-08 | Reglas de texto de los validadores de application (patrón repetido en `CategoryRules`, `UserRules` y el `ProductRules` nuevo) | a) solo `ProductRules` siguiendo el patrón, sin tocar código existente · b) helper compartido en `application/Common` (`RequiredText`/`OptionalText` sobre `IRuleBuilder`) usado por `ProductRules` y por `CategoryRules` (con la regresión de `CategoryValidatorsTests`); `UserRules` queda fuera | b), igual que se hizo en domain con `TextRules` | — | T-03 | `PENDING` | — | — |
 
 **D-05 aprobada** (nada de esto lo dio la spec; lo propuso el agente y lo aprobó el usuario):
 
@@ -88,22 +89,35 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
 ## 6. Plan de tareas
 
 ### T-01 — Dominio de productos
-- **Estado:** `PENDING`
+- **Estado:** `READY_FOR_REVIEW`
 - **Objetivo:** entidad `Product` con sus invariantes y el contrato de persistencia.
 - **Alcance:** `Product` (`Create`, `Update`, `Activate`, `Deactivate`), constantes de longitud, `IProductRepository` (`ListAsync`, `GetByIdAsync`, `SkuExistsAsync`, `Add`, `Remove`, `SaveChangesAsync`), `ProductSkuConflictException` y `ProductNotFoundException`. Tests unitarios primero (TDD).
-- **Archivos previstos:** `src/domain/Products/{Product,IProductRepository,ProductSkuConflictException,ProductNotFoundException}.cs`, `tests/UnitTests/Domain/ProductTests.cs`.
+- **Archivos previstos:** `src/domain/Products/{Product,IProductRepository,ProductSkuConflictException,ProductNotFoundException}.cs`, `tests/UnitTests/Domain/ProductTests.cs`. Ampliado el 2026-12-09 (bitácora filas 11-12): `src/domain/Common/TextRules.cs` (helper compartido) y `src/domain/Categories/Category.cs` (pasa a usarlo, mismos mensajes).
 - **Dependencias:** ninguna
 - **Decisiones requeridas:** D-05
 - **Criterios de aceptación:**
-  - [ ] `Create` devuelve un producto activo, con `Id` nuevo, `CreatedAt` en UTC, textos recortados y `Description`/`Barcode` vacíos como nulos.
-  - [ ] `Create` y `Update` lanzan `DomainException` si falta el nombre o el Sku, si algún texto supera su límite o si el precio es negativo, tiene más de 2 decimales o supera el máximo.
-  - [ ] `Update` no deja la entidad a medio cambiar si una validación falla y fija `UpdatedAt`; `Activate`/`Deactivate` son idempotentes.
+  - [x] `Create` devuelve un producto activo, con `Id` nuevo, `CreatedAt` en UTC, textos recortados y `Description`/`Barcode` vacíos como nulos.
+  - [x] `Create` y `Update` lanzan `DomainException` si falta el nombre o el Sku, si algún texto supera su límite o si el precio es negativo, tiene más de 2 decimales o supera el máximo.
+  - [x] `Update` no deja la entidad a medio cambiar si una validación falla y fija `UpdatedAt`; `Activate`/`Deactivate` son idempotentes.
 - **Verificaciones requeridas:**
-  - [ ] `dotnet build Agora.slnx` (0 errores, 0 advertencias)
-  - [ ] `dotnet format Agora.slnx --verify-no-changes` (fallas preexistentes conocidas en `Program.cs` según `_config.md`)
-  - [ ] `dotnet test Agora.slnx --filter "FullyQualifiedName~ProductTests"`
-  - [ ] Revisor genérico de `sdd-verificacion`
-- **Resultado:** —
+  - [x] `dotnet build Agora.slnx` (0 errores, 0 advertencias)
+  - [x] `dotnet format Agora.slnx --verify-no-changes` (fallas preexistentes conocidas en `Program.cs` según `_config.md`)
+  - [x] `dotnet test Agora.slnx --filter "FullyQualifiedName~ProductTests"`
+  - [x] Regresión de Category (agregada el 2026-12-09): `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` antes y después de tocar `Category.cs`
+  - [x] Revisor genérico de `sdd-verificacion` (hecho en la sesión principal, no como subagente independiente; ver Resultado)
+- **Resultado:**
+  - **Hecho:** entidad `Product` (`Create`, `Update`, `Activate`, `Deactivate`) con las invariantes de D-05: nombre y Sku obligatorios (máx. 100 y 50), descripción y código de barras opcionales (máx. 500 y 50; vacíos → nulos), precio ≥ 0, hasta 2 decimales y máximo 9,999,999.99; textos recortados; `Update` valida todo antes de asignar. Contrato `IProductRepository` (`ListAsync`, `GetByIdAsync`, `SkuExistsAsync`, `Add`, `Remove`, `SaveChangesAsync`) y excepciones `ProductSkuConflictException` y `ProductNotFoundException`. Tests escritos primero.
+  - **Archivos:** creados `src/domain/Products/{Product,IProductRepository,ProductSkuConflictException,ProductNotFoundException}.cs`, `tests/UnitTests/Domain/ProductTests.cs` · modificados ninguno del proyecto (solo este contexto) · eliminados ninguno.
+  - **Verificaciones:**
+    - RED: `dotnet test tests/UnitTests/UnitTests.csproj --filter "FullyQualifiedName~ProductTests"` antes de implementar → no compila (`domain.Products` / `Product` inexistentes, CS0234 y CS0246) → observado.
+    - `dotnet build Agora.slnx` → `PASS` (0 advertencias, 0 errores).
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (sin salida).
+    - `dotnet test Agora.slnx --filter "FullyQualifiedName~ProductTests"` → `PASS` (40/40).
+    - Regresión: `dotnet test Agora.slnx` → `PASS` (UnitTests 130/130, IntegrationTests 1/1; los 90 anteriores siguen en verde). La tarea no modificó código existente.
+    - Revisor genérico (`references/revisor-generico.md`) → `PASS` con 2 menores, **hecho por el agente en la sesión principal, sin subagente**: no es una revisión independiente. Menores introducidos: (a) `Product.PriceDecimals` es `public` pero solo se usa dentro de la clase; (b) `ProductTests` repite `System.Globalization.CultureInfo.InvariantCulture` en vez de un `using`. No se corrigieron.
+  - **Limitaciones / desvíos:** ninguno respecto al plan. Un ajuste dentro de la tarea: los mensajes de `DomainException` del precio máximo usan cultura invariante para que no cambien con la configuración regional. No se valida `CategoryId == Guid.Empty` en el dominio (no estaba en los criterios); T-03 comprobará que la categoría exista.
+  - **Cambios del 2026-12-09 (filas 11-15):** se creó `src/domain/Common/TextRules.cs` (`internal`, `Required` y `Optional`) y `Category.cs` y `Product.cs` lo usan; `Category.cs` pasó de 107 a unas 80 líneas y `Product.cs` perdió sus dos helpers privados. Los mensajes de `DomainException` de Category son los mismos (`{label} es obligatorio.` / `{label} no puede superar N caracteres.` con las etiquetas "El nombre de la categoría" y "La descripción de la categoría"). Verificaciones de esta pasada: regresión `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` → 54/54 `PASS` antes y después; `ProductTests` 40/40 `PASS`; build 0/0 `PASS`; `dotnet format --verify-no-changes` `PASS`; suite completa 130/130 + 1/1 `PASS`. Los mensajes se compararon leyendo el diff, no con un test (ningún test los comprueba). Archivos de esta pasada: creado `src/domain/Common/TextRules.cs`; modificados `src/domain/Categories/Category.cs`, `src/domain/Products/Product.cs`. El menor (a) del revisor queda resuelto: `PriceDecimals` y `PriceMax` los usará la validación de T-03.
+  - **Commit:** pendiente
 
 ### T-02 — Persistencia y migración
 - **Estado:** `PENDING`
@@ -112,6 +126,7 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
 - **Archivos previstos:** `src/infrastructure/Persistence/{AgoraDbContext.cs,Configurations/ProductConfiguration.cs,Repositories/ProductRepository.cs}`, `src/infrastructure/Persistence/Migrations/*_AddProducts*.cs` y `AgoraDbContextModelSnapshot.cs`, `src/infrastructure/DependencyInjection.cs`.
 - **Dependencias:** T-01
 - **Decisiones requeridas:** D-05
+- **Nota para esta tarea:** `CategoryConfiguration` define un `UtcConverter` privado (`src/infrastructure/Persistence/Configurations/CategoryConfiguration.cs:11-14`) que `ProductConfiguration` necesita igual. Decidir al autorizar T-02 si se comparte (tocaría `CategoryConfiguration`, sin cambio de esquema) o se repite.
 - **Criterios de aceptación:**
   - [ ] La migración solo crea `Products` (columnas, FK a `Categories` sin cascada, índice único `IX_Products_Sku`); no toca otras tablas.
   - [ ] `dotnet ef migrations list` muestra la migración y el modelo no tiene cambios pendientes.
@@ -129,7 +144,14 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
 - **Alcance:** `CreateProductCommand`, `UpdateProductCommand`, `ProductResponse`, `ProductErrors`, reglas y validadores, y los casos de uso `Create`, `Update`, `Delete`, `GetById` y `List`. Crear y actualizar comprueban la categoría con `ICategoryRepository.GetByIdAsync` (según D-06) y el Sku con `SkuExistsAsync` y con `ProductSkuConflictException`. Registro en `DependencyInjection`. Tests con un `FakeProductRepository` (TDD).
 - **Archivos previstos:** `src/application/Products/{Commands,Dtos,UseCases,Validators}/*.cs`, `src/application/DependencyInjection.cs`, `tests/UnitTests/Application/{FakeProductRepository,ProductValidatorsTests,CreateProductUseCaseTests,UpdateProductUseCaseTests,DeleteProductUseCaseTests,GetProductByIdUseCaseTests,ListProductsUseCaseTests}.cs`.
 - **Dependencias:** T-01
-- **Decisiones requeridas:** D-05, D-06
+- **Decisiones requeridas:** D-05, D-06, D-08
+- **Notas para esta tarea** (pedidas por el usuario el 2026-12-09, filas 11-12):
+  - `TextRules` de domain es `internal`: application no puede usarlo. Los validadores deben medir con las constantes públicas `Product.NameMaxLength`, `SkuMaxLength`, `DescriptionMaxLength`, `BarcodeMaxLength`, `PriceMax` y `PriceDecimals`, y repetir los mensajes del dominio ("El nombre del producto es obligatorio.", etc.) para que validador y entidad digan lo mismo.
+  - Las longitudes se miden después de `Trim()`, igual que en `CategoryRules`; el campo puede llegar `null` (falta en el JSON), así que `Must` debe tolerarlo.
+  - El precio se valida con tres reglas (≥ 0, ≤ `PriceMax`, a lo sumo `PriceDecimals` decimales); el command lo recibe como `decimal?` para detectar que falta.
+  - Patrón repetido hoy en `CategoryRules` (`src/application/Categories/Validators/CategoryRules.cs`) y `UserRules` (`src/application/Users/Validators/UserRules.cs:25,30`): qué hacer con él lo decide D-08 al autorizar T-03.
+  - Antes de `SkuExistsAsync` se recorta el Sku (`command.Sku.Trim()`), como con el nombre de Category.
+  - D-06 tiene un matiz sin responder (exigir categoría activa solo al crear o al cambiar `categoryId`): preguntarlo al autorizar T-03.
 - **Criterios de aceptación:**
   - [ ] Datos inválidos → error de validación por campo, sin llamar al repositorio.
   - [ ] Categoría inexistente o inactiva → error de validación en `categoryId` (D-06); Sku repetido (comprobación o conflicto al guardar) → conflicto; producto inexistente → no encontrado (incluido el borrado concurrente).
@@ -188,7 +210,7 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
   - **Collation del Sku:** la unicidad sin distinguir mayúsculas depende de la collation de la columna (igual que `Categories.Name`); se verifica contra la base real en T-04, no con el fake.
   - **FK con borrado restringido:** si más adelante se quiere borrar categorías "en cascada", hará falta otra migración.
 - **Observaciones fuera de alcance (no tocar sin pedirlo):**
-  - Los endpoints de Categories siguen abiertos hasta que se haga la T2 de ODD.
+  - (Resuelta el 2026-12-09, commit `d583e4c`) Los endpoints de Categories ya exigen rol `Admin` para escribir.
   - `src/api/api.http` conserva un `GET /weatherforecast/` que ya no existe en la API.
   - `docs/odd/tasks/admin-y-categorias-protegidas.md` está en la rama con T2 pendiente; no se modifica desde este contexto.
 
@@ -201,6 +223,16 @@ Exponer en la API la administración de productos (crear, listar, obtener por id
 | 3 | 2026-12-09 | — | `DECISION` | D-06 aprobada: opción c) (400 en `categoryId` si la categoría no existe o está inactiva). Distinta de la recomendación del agente (a) | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
 | 4 | 2026-12-09 | T-04 | `DECISION` | D-07 aprobada: opción a). T-04 queda condicionada a que la T2 de ODD (rol en el token) esté hecha; se agregó como dependencia externa de T-04. No es un cambio de alcance | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
 | 5 | 2026-12-09 | — | `SCOPE_CHANGE` | Menor: PRD-001 queda en pausa mientras se cierra la T2 de ODD (orden del usuario: "sí, retoma ODD y haz la T2"). No hay tarea autorizada ni plan aprobado; D-01 a D-07 siguen aprobadas | `docs/odd/tasks/admin-y-categorias-protegidas.md` | — | Usuario | — |
+| 6 | 2026-12-09 | — | `PLAN_APPROVED` | El usuario aprueba el plan. Orden literal: "ok ahora vamos con sdd, apruebo el plan, autoriza T-01". Contexto → `PLAN_APPROVED`. El matiz de D-06 (exigir categoría activa solo al crear o al cambiar `categoryId`) sigue sin respuesta del usuario; solo afecta a T-03 y se vuelve a preguntar antes de autorizarla | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 7 | 2026-12-09 | T-01 | `TASK_AUTHORIZED` | El usuario autoriza T-01 (misma orden de la fila 6). Comprobaciones previas: plan aprobado (fila 6), sin dependencias, D-05 `APPROVED`, sin `SCOPE_CHANGE` significativo pendiente, ninguna otra tarea abierta. Contexto → `IN_PROGRESS`; T-01 → `IN_PROGRESS` | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 8 | 2026-12-09 | T-01 | `IMPLEMENTATION` | Se implementa el dominio de productos con TDD (RED observado antes de crear `Product`) | creados `src/domain/Products/{Product,IProductRepository,ProductSkuConflictException,ProductNotFoundException}.cs`, `tests/UnitTests/Domain/ProductTests.cs` | — | Agente | — |
+| 9 | 2026-12-09 | T-01 | `VERIFICATION` | RED: no compila sin `Product`. Build `PASS` (0 advertencias, 0 errores). Formato `PASS`. `ProductTests` `PASS` 40/40. Suite completa `PASS` (UnitTests 130/130, IntegrationTests 1/1). Revisor genérico en la sesión principal (sin subagente): 2 menores, ninguno bloqueante | `dotnet build Agora.slnx` · `dotnet format Agora.slnx --verify-no-changes` · `dotnet test Agora.slnx [--filter "FullyQualifiedName~ProductTests"]` | `PASS` | Agente | — |
+| 10 | 2026-12-09 | T-01 | `READY_FOR_REVIEW` | T-01 entregada para revisión. Aprobarla no autoriza T-02 | `docs/contexts/PRD-001-context.md` | — | Agente | — |
+| 11 | 2026-12-09 | T-01 | `CHANGES_REQUESTED` | El usuario pide pasar a `domain/Common` la normalización de texto que se repite entre `Category` y `Product`. Orden literal: "opción b, hazlo, ademas deja anotado para la capa de apliacion lo que toca hacer". T-01 vuelve a ser la tarea activa | `docs/contexts/PRD-001-context.md` | — | Usuario | — |
+| 12 | 2026-12-09 | T-01 | `SCOPE_CHANGE` | Significativo y autorizado por el usuario (fila 11): T-01 también crea `src/domain/Common/TextRules.cs` y modifica `Category.cs` (código existente) para usarlo; los mensajes de `DomainException` de Category no cambian. Se agrega la regresión de Category a las verificaciones. Antes → después: T-01 solo creaba `Product` → T-01 crea `Product` y el helper, y refactoriza `Category`. Se anotan para T-02 y T-03 los pendientes de las capas de infraestructura y aplicación (ver notas de T-02 y T-03). No cambia ninguna decisión ni ningún contrato | `docs/contexts/PRD-001-context.md` | — | Agente | — |
+| 13 | 2026-12-09 | T-01 | `IMPLEMENTATION` | `TextRules` en `domain/Common`; `Category` y `Product` lo usan. Se agrega la decisión D-08 (reglas de texto de los validadores) y las notas de T-02 y T-03 pedidas por el usuario | creado `src/domain/Common/TextRules.cs`; modificados `src/domain/Categories/Category.cs`, `src/domain/Products/Product.cs`, `docs/contexts/PRD-001-context.md` | — | Agente | — |
+| 14 | 2026-12-09 | T-01 | `VERIFICATION` | Regresión de Category antes del cambio: 54/54 `PASS`. Después: Category 54/54, `ProductTests` 40/40, build 0 advertencias y 0 errores, formato sin cambios, suite completa 130/130 y 1/1: todo `PASS` | `dotnet test Agora.slnx --filter "FullyQualifiedName~Category"` · `... ~ProductTests` · `dotnet build Agora.slnx` · `dotnet format Agora.slnx --verify-no-changes` · `dotnet test Agora.slnx` | `PASS` | Agente | — |
+| 15 | 2026-12-09 | T-01 | `READY_FOR_REVIEW` | T-01 entregada de nuevo tras `CHANGES_REQUESTED`. D-08 queda `PENDING` y bloquea T-03, no T-01 ni T-02 | `docs/contexts/PRD-001-context.md` | — | Agente | — |
 
 ## 9. Cierre
 

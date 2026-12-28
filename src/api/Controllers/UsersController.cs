@@ -11,7 +11,9 @@ namespace api.Controllers;
 [ApiController]
 [Route("api/users")]
 [Authorize(Roles = AppRoles.Admin)]
-public sealed class UsersController(ChangeUserStatusUseCase changeStatus) : ApiControllerBase
+public sealed class UsersController(
+    ChangeUserStatusUseCase changeStatus,
+    ChangeUserRoleUseCase changeRole) : ApiControllerBase
 {
     /// <summary>Activa o desactiva un usuario. El admin no puede desactivarse a sí mismo.</summary>
     [HttpPut("{id:guid}/status")]
@@ -33,6 +35,30 @@ public sealed class UsersController(ChangeUserStatusUseCase changeStatus) : ApiC
 
         var command = new ChangeUserStatusCommand(id, request.IsActive);
         var result = await changeStatus.ExecuteAsync(command, actor, cancellationToken);
+
+        return result.IsSuccess ? NoContent() : ToProblem(result.Error!);
+    }
+
+    /// <summary>Cambia el rol de un usuario. El admin no puede cambiar el suyo.</summary>
+    [HttpPut("{id:guid}/role")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<IActionResult> UpdateRole(
+        Guid id,
+        UpdateUserRoleRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (CurrentActor() is not { } actor)
+        {
+            return Unauthorized();
+        }
+
+        var command = new ChangeUserRoleCommand(id, request.Role);
+        var result = await changeRole.ExecuteAsync(command, actor, cancellationToken);
 
         return result.IsSuccess ? NoContent() : ToProblem(result.Error!);
     }

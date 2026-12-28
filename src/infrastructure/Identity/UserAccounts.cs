@@ -123,6 +123,59 @@ public sealed class UserAccounts(
         return Result.Success();
     }
 
+    public async Task<Result> SetRoleAsync(
+        Guid userId,
+        string role,
+        Actor actor,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return Error.NotFound($"No existe el usuario {userId}.");
+        }
+
+        var roles = (await userManager.GetRolesAsync(user)).Order(StringComparer.Ordinal).ToList();
+        if (roles is [var current] && current == role)
+        {
+            return Result.Success();
+        }
+
+        // Roles, sello y bitácora en una sola transacción (R-AUD-01).
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        EnsureSucceeded(await userManager.RemoveFromRolesAsync(user, roles));
+        EnsureSucceeded(await userManager.AddToRoleAsync(user, role));
+
+        // Deja sin efecto los tokens con el rol anterior (BE-03 D-01).
+        EnsureSucceeded(await userManager.UpdateSecurityStampAsync(user));
+
+        audit.Add(AuditEntry.Create(
+            actor.Id,
+            actor.Email,
+            AuditActions.RoleChanged,
+            "Usuario",
+            user.Id.ToString(),
+            before: AuditJson.Serialize(new { role = roles.Count == 0 ? null : string.Join(",", roles) }),
+            after: AuditJson.Serialize(new { role })));
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return Result.Success();
+
+        static void EnsureSucceeded(IdentityResult result)
+        {
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    $"No se pudo cambiar el rol: {string.Join(" ", result.Errors.Select(error => error.Description))}");
+            }
+        }
+    }
+
     public async Task<UserResponse?> FindByCredentialsAsync(
         string email,
         string password,

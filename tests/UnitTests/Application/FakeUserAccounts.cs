@@ -46,6 +46,15 @@ internal sealed class FakeUserAccounts : IUserAccounts
         return Task.FromResult(Result.Success());
     }
 
+    public (Guid UserId, string Role, Actor Actor)? LastSetRole { get; private set; }
+
+    public Task<Result> SetRoleAsync(Guid userId, string role, Actor actor, CancellationToken cancellationToken)
+    {
+        Calls++;
+        LastSetRole = (userId, role, actor);
+        return Task.FromResult(Result.Success());
+    }
+
     /// <summary>Usuario que <see cref="FindByCredentialsAsync"/> reconoce con <see cref="ValidPassword"/>.</summary>
     public UserResponse? ExistingUser { get; set; }
 

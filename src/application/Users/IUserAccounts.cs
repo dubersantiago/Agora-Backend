@@ -30,6 +30,13 @@ public interface IUserAccounts
     Task<Result> SetActiveAsync(Guid userId, bool isActive, Actor actor, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Deja al usuario solo con <paramref name="role"/>, corta sus sesiones y lo registra en la bitácora a nombre de
+    /// <paramref name="actor"/>, todo o nada. Si ya tiene solo ese rol no cambia ni registra nada. Devuelve
+    /// <see cref="ErrorType.NotFound"/> si el usuario no existe.
+    /// </summary>
+    Task<Result> SetRoleAsync(Guid userId, string role, Actor actor, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Devuelve el usuario si el email existe, la contraseña es correcta y está activo; si no, <c>null</c> (sin
     /// distinguir qué falló).
     /// </summary>

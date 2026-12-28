@@ -11,8 +11,8 @@
 - **Creado:** 2026-12-28
 - **Última actualización:** 2026-12-28
 - **Plan aprobado por el usuario:** sí (2026-12-28, bitácora fila 3)
-- **Tarea activa:** T-02
-- **Autorización de ejecución vigente:** T-02
+- **Tarea activa:** T-03
+- **Autorización de ejecución vigente:** T-03
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 Estados de contexto, tarea y decisión: los de `.claude/skills/sdd-planificacion/templates/context-template.md`.
@@ -97,7 +97,7 @@ Verificaciones de todas las tareas: `dotnet build Agora.slnx`, `dotnet format Ag
   - **Commit:** `1dbd869`
 
 ### T-02 — Desactivar (y reactivar)
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-28, bitácora fila 15)
 - **Objetivo:** cambiar el estado de un usuario.
 - **Alcance:** `PUT /api/users/{id}/status` con `isActive`; `USUARIO_DESACTIVADO` / `USUARIO_ACTIVADO`.
 - **Archivos previstos:** `UsersController.cs` (nuevo), `Contracts/Users/`, `application/Users/`, `UserAccounts.cs`, `AuditActions.cs`, `DependencyInjection.cs`, tests
@@ -117,19 +117,30 @@ Verificaciones de todas las tareas: `dotnet build Agora.slnx`, `dotnet format Ag
     - API y MySQL locales: sin token 401, `Cajero` 403, inexistente 404, sin `isActive` 400, admin a sí mismo 409, desactivar y reactivar 204, token anterior 401, login inactivo 401, login reactivado 200, entradas en `AuditEntries` → `PASS`
     - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos
   - **Limitaciones / desvíos:** la spec no define la respuesta: se eligió 204 sin cuerpo. `NU1903` (`Microsoft.Bcl.Cryptography` 10.0.2, gravedad alta) queda fuera de alcance. La prueba local dejó el usuario `t02-prueba@agora.test` inactivo y sus entradas de bitácora en la base de desarrollo.
-  - **Commit:** pendiente
+  - **Commit:** `829908b`
 
 ### T-03 — Cambiar rol
-- **Estado:** `PENDING`
+- **Estado:** `READY_FOR_REVIEW`
 - **Objetivo:** cambiar entre `Admin` y `Cajero`.
 - **Alcance:** `PUT /api/users/{id}/role` con `role`; `ROL_CAMBIADO` con antes y después.
 - **Archivos previstos:** los de T-02 y `AdminSeeder.cs` si D-06 b)
 - **Dependencias:** T-02
 - **Decisiones requeridas:** D-02, D-06
 - **Criterios de aceptación:**
-  - [ ] Solo `Admin`; rol no válido → 400; inexistente → 404.
-  - [ ] El usuario queda con un solo rol y queda la entrada; el mismo rol no deja nada.
-  - [ ] Se cumple D-02.
+  - [x] Solo `Admin`; rol no válido → 400; inexistente → 404.
+  - [x] El usuario queda con un solo rol y queda la entrada; el mismo rol no deja nada.
+  - [x] Se cumple D-02.
+- **Resultado:**
+  - **Hecho:** `PUT /api/users/{id}/role` con `role`, solo `Admin`; responde 204. El admin no puede cambiar su rol (409). El usuario queda solo con el rol pedido, se renueva el sello y queda `ROL_CAMBIADO` en la misma transacción.
+  - **Archivos:** creados `UpdateUserRoleRequest.cs`, `ChangeUserRoleCommand.cs`, `ChangeUserRoleCommandValidator.cs`, `ChangeUserRoleUseCase.cs`, `UserRoleTests.cs`, `ChangeUserRoleUseCaseTests.cs` · modificados `UsersController.cs`, `application/DependencyInjection.cs`, `IUserAccounts.cs`, `AuditActions.cs`, `UserAccounts.cs`, `FakeUserAccounts.cs`
+  - **Verificaciones:**
+    - `dotnet build Agora.slnx` → `PASS` (0 errores, 6 advertencias `NU1903`)
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (exit 0)
+    - `dotnet test Agora.slnx` → `PASS` (UnitTests 206/206, IntegrationTests 30/30)
+    - API y MySQL locales: sin token 401, `Cajero` 403, rol no válido 400, inexistente 404, admin a sí mismo 409, mismo rol 204 sin cortar la sesión, cambios 204, token anterior 401, `/me` con el rol nuevo, entradas en `AuditEntries` → `PASS`
+    - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos
+  - **Limitaciones / desvíos:** 204 sin cuerpo, igual que T-02. Con D-06 a), si se baja a `Cajero` el usuario de `ADMIN_EMAIL`, al reiniciar `AdminSeeder` le suma `Admin` y queda con dos roles (lectura de código, no probado).
+  - **Commit:** pendiente
 
 ### T-04 — Cambiar clave
 - **Estado:** `PENDING`
@@ -181,6 +192,12 @@ Verificaciones de todas las tareas: `dotnet build Agora.slnx`, `dotnet format Ag
 | 12 | 2026-12-28 | T-02 | `IMPLEMENTATION` | Activar y desactivar usuarios | ver Resultado T-02 | — | Agente | — |
 | 13 | 2026-12-28 | T-02 | `VERIFICATION` | build, format, test (200/200 + 24/24), prueba de API y MySQL, revisión en sesión principal | ver Resultado T-02 | `PASS` | Agente | — |
 | 14 | 2026-12-28 | T-02 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
+| 15 | 2026-12-28 | T-02 | `TASK_APPROVED` | Usuario: "apruebo T-02 vamos con T-03" | — | — | Usuario | — |
+| 16 | 2026-12-28 | T-02 | `COMMIT` | feat: implementar activación y desactivación de usuarios con auditoría y pruebas | `git log` | — | Usuario | `829908b` |
+| 17 | 2026-12-28 | T-03 | `TASK_AUTHORIZED` | Mismo mensaje; comprobaciones previas OK | — | — | Usuario | — |
+| 18 | 2026-12-28 | T-03 | `IMPLEMENTATION` | Cambiar rol | ver Resultado T-03 | — | Agente | — |
+| 19 | 2026-12-28 | T-03 | `VERIFICATION` | build, format, test (206/206 + 30/30), prueba de API y MySQL, revisión en sesión principal | ver Resultado T-03 | `PASS` | Agente | — |
+| 20 | 2026-12-28 | T-03 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
 
 ## 9. Cierre
 

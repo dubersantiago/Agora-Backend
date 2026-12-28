@@ -74,6 +74,48 @@ public sealed class ProductAuditAtomicityTests : IDisposable
         await useCase.ExecuteAsync(command, _actor);
     }
 
+    private async Task DeleteProductAsync()
+    {
+        using var context = CreateContext();
+        var useCase = new DeleteProductUseCase(new ProductRepository(context), new AuditRepository(context));
+
+        await useCase.ExecuteAsync(_product.Id, _actor);
+    }
+
+    [Fact]
+    public async Task SuccessfulDelete_RemovesProductAndSavesEntry()
+    {
+        await DeleteProductAsync();
+
+        using var context = CreateContext();
+        Assert.Empty(context.Products);
+        Assert.Equal(AuditActions.ProductDeleted, context.AuditEntries.Single().Action);
+    }
+
+    [Fact]
+    public async Task FailedDelete_LeavesNoEntry()
+    {
+        FailOn("DELETE", "Products");
+
+        await Assert.ThrowsAsync<DbUpdateException>(DeleteProductAsync);
+
+        using var context = CreateContext();
+        Assert.Empty(context.AuditEntries);
+        Assert.Single(context.Products);
+    }
+
+    [Fact]
+    public async Task FailedEntry_DoesNotDeleteTheProduct()
+    {
+        FailOn("INSERT", "AuditEntries");
+
+        await Assert.ThrowsAsync<DbUpdateException>(DeleteProductAsync);
+
+        using var context = CreateContext();
+        Assert.Single(context.Products);
+        Assert.Empty(context.AuditEntries);
+    }
+
     [Fact]
     public async Task SuccessfulActions_SaveProductAndEntry()
     {

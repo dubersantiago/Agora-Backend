@@ -12,6 +12,9 @@ internal static class ProductAudit
     public static void Created(IAuditRepository audit, Actor actor, ProductResponse product) =>
         Add(audit, actor, AuditActions.ProductCreated, product.Id, before: null, Fields(product));
 
+    public static void Deleted(IAuditRepository audit, Actor actor, ProductResponse product) =>
+        Add(audit, actor, AuditActions.ProductDeleted, product.Id, Fields(product), after: null);
+
     /// <summary>
     /// Una entrada por cambio de precio, otra por cambio de estado y una sola para el resto de los campos.
     /// Sin cambios no agrega nada.
@@ -66,7 +69,7 @@ internal static class ProductAudit
         string action,
         Guid productId,
         Dictionary<string, object?>? before,
-        Dictionary<string, object?> after) =>
+        Dictionary<string, object?>? after) =>
         audit.Add(AuditEntry.Create(
             actor.Id,
             actor.Email,
@@ -74,5 +77,5 @@ internal static class ProductAudit
             EntityType,
             productId.ToString(),
             before is null ? null : AuditJson.Serialize(before),
-            AuditJson.Serialize(after)));
+            after is null ? null : AuditJson.Serialize(after)));
 }

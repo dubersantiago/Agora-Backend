@@ -11,8 +11,8 @@
 - **Creado:** 2026-12-28
 - **Última actualización:** 2026-12-28
 - **Plan aprobado por el usuario:** sí (2026-12-28, bitácora fila 3)
-- **Tarea activa:** T-03
-- **Autorización de ejecución vigente:** T-03
+- **Tarea activa:** T-04
+- **Autorización de ejecución vigente:** T-04
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 Estados de contexto, tarea y decisión: los de `.claude/skills/sdd-planificacion/templates/context-template.md`.
@@ -26,12 +26,14 @@ Una bitácora única que se escriba en la misma operación que la acción y que 
 - Entidad, tabla y migración de la bitácora; repositorio que solo agrega y consulta.
 - Registro al crear y editar productos (según D-02).
 - Registro al crear usuarios con `register` (según D-01).
+- Registro al borrar productos (según D-06).
 
 ### No incluye
 - Endpoint de consulta y exportación (BE-63).
 - Login, login fallido y cierre por inactividad (BE-07 de Trello). El esquema sí los admite (usuario como texto, registro afectado opcional).
 - Las demás acciones de R-AUD-03 (ventas, caja, inventario, configuración): sus módulos no existen.
-- Categorías (no están en R-AUD-03) y borrado de producto.
+- Categorías (no están en R-AUD-03).
+- El `Before` desactualizado en ediciones simultáneas (D-06).
 - El admin que crea `AdminSeeder` al arrancar: no hay usuario que actúe.
 
 ### Restricciones
@@ -66,6 +68,7 @@ Una bitácora única que se escriba en la misma operación que la acción y que 
 | D-03 | Cómo probar la atomicidad | a) SQLite en memoria en `IntegrationTests` (paquete nuevo) · b) MySQL local | a) | a) | T-01, T-02, T-03 | `APPROVED` | 2026-12-28 | Usuario |
 | D-04 | Nivel de la inmutabilidad | a) solo aplicación · b) además triggers en MySQL | a) | a) | T-01 | `APPROVED` | 2026-12-28 | Usuario |
 | D-05 | Campos de la tabla | a) sin Caja/turno; Motivo y Autorizado por opcionales; fecha en UTC · b) todos los de 05 ya · c) solo lo que se usa hoy | a) | a) | T-01 | `APPROVED` | 2026-12-28 | Usuario |
+| D-06 | Huecos hallados en la revisión (fila 23) | a) arreglar borrado y concurrencia · b) solo borrado · c) ninguno | a) | b): la concurrencia no se trabaja en este momento | T-04 | `APPROVED` | 2026-12-28 | Usuario |
 
 ## 6. Plan de tareas
 
@@ -140,7 +143,7 @@ Notas técnicas comunes: entidad `AuditEntry` en `domain/Audit/`, tabla `AuditEn
   - **Commit:** `913ac7b`
 
 ### T-03 — Crear usuarios escribe en la bitácora
-- **Estado:** `READY_FOR_REVIEW` (D-01 a)
+- **Estado:** `APPROVED` (2026-12-28, bitácora fila 24) (D-01 a)
 - **Objetivo:** cubrir "crear usuarios" de R-AUD-03.
 - **Alcance:** pasar quién actúa hasta `IUserAccounts.CreateAsync`; agregar `USUARIO_CREADO` (email y rol, sin clave) dentro de la transacción existente.
 - **Archivos previstos:** `src/api/Controllers/AuthController.cs`, `src/application/Users/{IUserAccounts.cs,UseCases/RegisterUserUseCase.cs}`, `src/infrastructure/Identity/UserAccounts.cs`, `tests/UnitTests/Application/{FakeUserAccounts,RegisterUserUseCaseTests}.cs`, `tests/IntegrationTests/`
@@ -167,6 +170,37 @@ Notas técnicas comunes: entidad `AuditEntry` en `domain/Audit/`, tabla `AuditEn
     - Fallo de la entrada contra MySQL → `NOT_RUN` (cubierto con SQLite, D-03 a)
     - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos
   - **Limitaciones / desvíos:** ajuste menor: el serializador JSON pasó a `AuditJson` para usarlo también en `ProductAudit`. La prueba dejó en la base local el usuario `be02-t03@agora.test`.
+  - **Commit:** `efa580f`
+
+### T-04 — Borrar un producto escribe en la bitácora
+- **Estado:** `READY_FOR_REVIEW`
+- **Objetivo:** que ningún borrado de producto quede sin registro (R-AUD-01).
+- **Alcance:** `PRODUCTO_ELIMINADO` con todos los campos del producto en `Before`, en el mismo guardado que el borrado; quién actúa desde el token; tests. No incluye concurrencia (D-06).
+- **Archivos previstos:** `ProductsController.cs`, `DeleteProductUseCase.cs`, `ProductAudit.cs`, `AuditActions.cs`, `DeleteProductUseCaseTests.cs`, `ProductAuditAtomicityTests.cs`
+- **Dependencias:** T-02
+- **Decisiones requeridas:** D-06
+- **Criterios de aceptación:**
+  - [x] Borrar deja una entrada con usuario, producto y sus datos antes del borrado.
+  - [x] Producto inexistente no deja entrada.
+  - [x] Si el borrado falla, no queda entrada; si la entrada falla, el producto no se borra.
+  - [x] Las respuestas de la API no cambian.
+- **Verificaciones requeridas:**
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes`
+  - [x] `dotnet test Agora.slnx`
+  - [x] Prueba manual: borrar un producto y mirar la tabla.
+  - [x] Revisor genérico de `sdd-verificacion`.
+- **Resultado:**
+  - **Hecho:** `DELETE /api/products/{id}` agrega `PRODUCTO_ELIMINADO` en el mismo guardado que el borrado.
+  - **Archivos:** modificados los seis previstos.
+  - **Verificaciones:**
+    - `dotnet build Agora.slnx` → `PASS` (0 errores; advertencias `NU1903` previas)
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (exit 0)
+    - `dotnet test Agora.slnx` → `PASS` (UnitTests 196/196, IntegrationTests 16/16)
+    - API y `agora-mysql` locales: sin token 401, borrar 204, repetir 404; una sola entrada `PRODUCTO_ELIMINADO` con los datos → `PASS`
+    - Fallo de la entrada al borrar contra MySQL → `NOT_RUN` (cubierto con SQLite, D-03 a)
+    - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos
+  - **Limitaciones / desvíos:** la concurrencia sigue sin tratar (D-06).
   - **Commit:** pendiente
 
 ## 7. Impacto y riesgos
@@ -181,6 +215,7 @@ Notas técnicas comunes: entidad `AuditEntry` en `domain/Audit/`, tabla `AuditEn
 - **Observaciones fuera de alcance:**
   - `DELETE /api/products/{id}` borra productos sin dejar registro; los docs piden no borrar (R-CAT-17).
   - Los docs locales y Trello numeran las historias distinto.
+  - Revisión de huecos (bitácora fila 23): ediciones simultáneas del mismo producto dejan un `Before` desactualizado; `DELETE` de producto no deja entrada. D-06: el borrado se trabaja en T-04; la concurrencia queda fuera.
 
 ## 8. Bitácora
 
@@ -207,6 +242,16 @@ Notas técnicas comunes: entidad `AuditEntry` en `domain/Audit/`, tabla `AuditEn
 | 19 | 2026-12-28 | T-03 | `SCOPE_CHANGE` | Menor: `AuditJson` compartido; toca `ProductAudit.cs` | — | — | Agente | — |
 | 20 | 2026-12-28 | T-03 | `VERIFICATION` | build, format, test (196/196 + 13/13), prueba local, revisión en sesión principal | ver Resultado T-03 | `PASS`; `NOT_RUN`: fallo de la entrada en MySQL | Agente | — |
 | 21 | 2026-12-28 | T-03 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
+| 22 | 2026-12-28 | T-03 | `COMMIT` | "feat: agrega auditoría al crear usuarios y actualiza pruebas correspondientes". La tarea sigue sin aprobación explícita | `git show --stat` | — | Agente | `efa580f` |
+| 23 | 2026-12-28 | — | `VERIFICATION` | Revisión de huecos pedida por el usuario, en API y MySQL locales, con trigger temporal ya eliminado. Rollback al crear, cambiar precio y `register`: nada guardado. 8 cambios de precio simultáneos: 8 entradas con `Before` 100. `DELETE` de producto: sin entrada | script en scratchpad | Rollback `PASS`; simultaneidad `FAIL`; borrado sin registro | Agente | — |
+| 24 | 2026-12-28 | T-03 | `TASK_APPROVED` | Usuario: "arpuebo T-03, vamos con T-04 pero solo para borrar productos, el tema de concurrencia todavia en este momento no se va a trabajar" | — | — | Usuario | — |
+| 25 | 2026-12-28 | — | `DECISION` | Mismo mensaje: D-06 b) | — | — | Usuario | — |
+| 26 | 2026-12-28 | T-04 | `SCOPE_CHANGE` | Significativo: nueva T-04 (bitácora al borrar producto); el borrado pasa de "No incluye" a "Incluye" | `docs/contexts/BE-02-context.md` | — | Usuario | — |
+| 27 | 2026-12-28 | — | `PLAN_APPROVED` | Plan modificado, mismo mensaje | — | — | Usuario | — |
+| 28 | 2026-12-28 | T-04 | `TASK_AUTHORIZED` | Mismo mensaje; comprobaciones previas OK | — | — | Usuario | — |
+| 29 | 2026-12-28 | T-04 | `IMPLEMENTATION` | Bitácora al borrar producto | ver Resultado T-04 | — | Agente | — |
+| 30 | 2026-12-28 | T-04 | `VERIFICATION` | build, format, test (196/196 + 16/16), prueba local, revisión en sesión principal | ver Resultado T-04 | `PASS`; `NOT_RUN`: fallo de la entrada en MySQL | Agente | — |
+| 31 | 2026-12-28 | T-04 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
 
 ## 9. Cierre
 

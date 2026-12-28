@@ -108,7 +108,12 @@ public sealed class ProductsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        var result = await deleteProduct.ExecuteAsync(id, cancellationToken);
+        if (CurrentActor() is not { } actor)
+        {
+            return Unauthorized();
+        }
+
+        var result = await deleteProduct.ExecuteAsync(id, actor, cancellationToken);
         return result.IsSuccess ? NoContent() : ToProblem(result.Error!);
     }
 }

@@ -1,5 +1,6 @@
 using api.Contracts.Users;
 using application.Users.Commands;
+using application.Users.Dtos;
 using application.Users.UseCases;
 using infrastructure.Identity;
 using Microsoft.AspNetCore.Authorization;
@@ -12,10 +13,22 @@ namespace api.Controllers;
 [Route("api/users")]
 [Authorize(Roles = AppRoles.Admin)]
 public sealed class UsersController(
+    ListUsersUseCase listUsers,
     ChangeUserStatusUseCase changeStatus,
     ChangeUserRoleUseCase changeRole,
     ChangeUserPasswordUseCase changePassword) : ApiControllerBase
 {
+    /// <summary>Lista todos los usuarios, activos e inactivos.</summary>
+    [HttpGet]
+    [ProducesResponseType<IReadOnlyList<UserListItemResponse>>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    public async Task<ActionResult<IReadOnlyList<UserListItemResponse>>> List(CancellationToken cancellationToken)
+    {
+        var users = await listUsers.ExecuteAsync(cancellationToken);
+        return Ok(users);
+    }
+
     /// <summary>Activa o desactiva un usuario. El admin no puede desactivarse a sí mismo.</summary>
     [HttpPut("{id:guid}/status")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

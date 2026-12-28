@@ -11,8 +11,8 @@
 - **Creado:** 2026-12-28
 - **Última actualización:** 2026-12-28
 - **Plan aprobado por el usuario:** sí (2026-12-28, bitácora fila 3)
-- **Tarea activa:** T-04
-- **Autorización de ejecución vigente:** T-04
+- **Tarea activa:** T-05
+- **Autorización de ejecución vigente:** T-05
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 Estados de contexto, tarea y decisión: los de `.claude/skills/sdd-planificacion/templates/context-template.md`.
@@ -143,7 +143,7 @@ Verificaciones de todas las tareas: `dotnet build Agora.slnx`, `dotnet format Ag
   - **Commit:** `7575825`
 
 ### T-04 — Cambiar clave
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-28, bitácora fila 27)
 - **Objetivo:** que el admin ponga una clave nueva.
 - **Alcance:** `PUT /api/users/{id}/password` con `password`; `CLAVE_CAMBIADA` sin valores.
 - **Archivos previstos:** los de T-02
@@ -163,17 +163,28 @@ Verificaciones de todas las tareas: `dotnet build Agora.slnx`, `dotnet format Ag
     - API y MySQL locales: sin token 401, `Cajero` 403, inexistente 404, sin clave 400, clave débil 400 y la anterior sigue sirviendo, cambio 204, token anterior 401, login anterior 401, login nuevo 200, entrada sin valores, claves ausentes del log de la API → `PASS`
     - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos
   - **Limitaciones / desvíos:** 204 sin cuerpo, igual que T-02 y T-03. Si el admin cambia su propia clave, su token deja de servir y debe entrar de nuevo (D-01 a); cubierto por test del caso de uso, no probado contra la API.
-  - **Commit:** pendiente
+  - **Commit:** `d7ed1e5`
 
 ### T-05 — Listar usuarios (si D-04 a)
-- **Estado:** `PENDING`
+- **Estado:** `READY_FOR_REVIEW`
 - **Objetivo:** que el admin vea a quién administrar.
 - **Alcance:** `GET /api/users` con `id`, `email`, `fullName`, `role`, `isActive`.
 - **Archivos previstos:** `UsersController.cs`, `application/Users/`, `UserAccounts.cs`, tests
 - **Dependencias:** T-02
 - **Decisiones requeridas:** D-04
 - **Criterios de aceptación:**
-  - [ ] Solo `Admin`; devuelve todos los usuarios, sin datos de la clave.
+  - [x] Solo `Admin`; devuelve todos los usuarios, sin datos de la clave.
+- **Resultado:**
+  - **Hecho:** `GET /api/users`, solo `Admin`: `id`, `email`, `fullName`, `role`, `isActive` de todos los usuarios, ordenados por email.
+  - **Archivos:** creados `UserListItemResponse.cs`, `ListUsersUseCase.cs`, `UserListTests.cs` · modificados `UsersController.cs`, `application/DependencyInjection.cs`, `IUserAccounts.cs`, `UserAccounts.cs`, `FakeUserAccounts.cs`
+  - **Verificaciones:**
+    - `dotnet build Agora.slnx` → `PASS` (0 errores, 6 advertencias `NU1903`)
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (exit 0)
+    - `dotnet test Agora.slnx` → `PASS` (UnitTests 210/210, IntegrationTests 35/35)
+    - API y MySQL locales: sin token 401, `Cajero` 403, `Admin` 200 con 18 usuarios (igual que `AspNetUsers`), solo los cinco campos, ordenados por email → `PASS`
+    - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos
+  - **Limitaciones / desvíos:** ajustes menores: `role` es `null` si el usuario no tiene rol (BE-01 D-03) y `Admin` si tiene dos. Sin paginación ni filtros (no pedidos).
+  - **Commit:** pendiente
 
 ## 7. Impacto y riesgos
 
@@ -215,6 +226,13 @@ Verificaciones de todas las tareas: `dotnet build Agora.slnx`, `dotnet format Ag
 | 24 | 2026-12-28 | T-04 | `IMPLEMENTATION` | Cambiar clave | ver Resultado T-04 | — | Agente | — |
 | 25 | 2026-12-28 | T-04 | `VERIFICATION` | build, format, test (210/210 + 34/34), prueba de API y MySQL, revisión en sesión principal | ver Resultado T-04 | `PASS` | Agente | — |
 | 26 | 2026-12-28 | T-04 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
+| 27 | 2026-12-28 | T-04 | `TASK_APPROVED` | Usuario: "apruebo T-04 y vamos con T-05" | — | — | Usuario | — |
+| 28 | 2026-12-28 | T-04 | `COMMIT` | feat: implementar cambio de clave de usuario con auditoría y pruebas | `git log` | — | Usuario | `d7ed1e5` |
+| 29 | 2026-12-28 | T-05 | `TASK_AUTHORIZED` | Mismo mensaje; comprobaciones previas OK | — | — | Usuario | — |
+| 30 | 2026-12-28 | T-05 | `IMPLEMENTATION` | Lista de usuarios | ver Resultado T-05 | — | Agente | — |
+| 31 | 2026-12-28 | T-05 | `SCOPE_CHANGE` | Menor: valor de `role` sin rol o con dos roles | — | — | Agente | — |
+| 32 | 2026-12-28 | T-05 | `VERIFICATION` | build, format, test (210/210 + 35/35), prueba de API, revisión en sesión principal | ver Resultado T-05 | `PASS` | Agente | — |
+| 33 | 2026-12-28 | T-05 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
 
 ## 9. Cierre
 

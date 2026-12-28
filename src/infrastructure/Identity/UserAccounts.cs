@@ -220,6 +220,31 @@ public sealed class UserAccounts(
         return Result.Success();
     }
 
+    public async Task<IReadOnlyList<UserListItemResponse>> ListAsync(CancellationToken cancellationToken)
+    {
+        var users = await dbContext.Users
+            .AsNoTracking()
+            .OrderBy(user => user.Email)
+            .Select(user => new { user.Id, user.Email, user.FullName, user.IsActive })
+            .ToListAsync(cancellationToken);
+
+        var userRoles = await (
+                from userRole in dbContext.UserRoles
+                join role in dbContext.Roles on userRole.RoleId equals role.Id
+                select new { userRole.UserId, role.Name })
+            .ToListAsync(cancellationToken);
+        var rolesByUser = userRoles.ToLookup(userRole => userRole.UserId, userRole => userRole.Name);
+
+        return users
+            .Select(user => new UserListItemResponse(
+                user.Id,
+                user.Email!,
+                user.FullName,
+                rolesByUser[user.Id].Contains(AppRoles.Admin) ? AppRoles.Admin : rolesByUser[user.Id].FirstOrDefault(),
+                user.IsActive))
+            .ToList();
+    }
+
     public async Task<UserResponse?> FindByCredentialsAsync(
         string email,
         string password,

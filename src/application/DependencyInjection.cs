@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<ChangeUserStatusUseCase>();
         services.AddScoped<ChangeUserRoleUseCase>();
         services.AddScoped<ChangeUserPasswordUseCase>();
+        services.AddScoped<ListUsersUseCase>();
 
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
 

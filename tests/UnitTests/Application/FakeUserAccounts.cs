@@ -64,6 +64,12 @@ internal sealed class FakeUserAccounts : IUserAccounts
         return Task.FromResult(Result.Success());
     }
 
+    public Task<IReadOnlyList<UserListItemResponse>> ListAsync(CancellationToken cancellationToken)
+    {
+        Calls++;
+        return Task.FromResult<IReadOnlyList<UserListItemResponse>>([]);
+    }
+
     /// <summary>Usuario que <see cref="FindByCredentialsAsync"/> reconoce con <see cref="ValidPassword"/>.</summary>
     public UserResponse? ExistingUser { get; set; }
 

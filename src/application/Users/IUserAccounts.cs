@@ -44,6 +44,12 @@ public interface IUserAccounts
     Task<Result> SetPasswordAsync(Guid userId, string password, Actor actor, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Todos los usuarios, ordenados por email. Si uno tiene dos roles (lo puede dejar <c>AdminSeeder</c>) se informa
+    /// <c>Admin</c>, que es el permiso que tiene de verdad.
+    /// </summary>
+    Task<IReadOnlyList<UserListItemResponse>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>
     /// Devuelve el usuario si el email existe, la contraseña es correcta y está activo; si no, <c>null</c> (sin
     /// distinguir qué falló).
     /// </summary>

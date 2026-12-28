@@ -22,6 +22,8 @@ public sealed class RegisterUserUseCase(
         // La contraseña se usa tal cual: los espacios forman parte de ella.
         var fullName = string.IsNullOrWhiteSpace(command.FullName) ? null : command.FullName.Trim();
 
-        return await accounts.CreateAsync(command.Email.Trim(), command.Password, fullName, cancellationToken);
+        var role = string.IsNullOrWhiteSpace(command.Role) ? UserRoles.Cashier : command.Role.Trim();
+
+        return await accounts.CreateAsync(command.Email.Trim(), command.Password, fullName, role, cancellationToken);
     }
 }

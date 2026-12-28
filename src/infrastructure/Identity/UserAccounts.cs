@@ -1,13 +1,14 @@
 using application.Common;
 using application.Users;
 using application.Users.Dtos;
+using infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
 
 namespace infrastructure.Identity;
 
-public sealed class UserAccounts(UserManager<ApplicationUser> userManager) : IUserAccounts
+public sealed class UserAccounts(UserManager<ApplicationUser> userManager, AgoraDbContext dbContext) : IUserAccounts
 {
     private const string EmailField = "Email";
     private const string PasswordField = "Password";
@@ -20,6 +21,7 @@ public sealed class UserAccounts(UserManager<ApplicationUser> userManager) : IUs
         string email,
         string password,
         string? fullName,
+        string role,
         CancellationToken cancellationToken)
     {
         // UserName = email: el login es por email (D-03) y el índice único de NormalizedUserName impide emails
@@ -28,6 +30,9 @@ public sealed class UserAccounts(UserManager<ApplicationUser> userManager) : IUs
 
         // UserManager (registrado por AddIdentityCore) no recibe el token: se respeta al menos antes de guardar.
         cancellationToken.ThrowIfCancellationRequested();
+
+        // Usuario y rol en una sola transacción: si falla el rol, no queda un usuario sin él.
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
         IdentityResult result;
         try
@@ -41,9 +46,21 @@ public sealed class UserAccounts(UserManager<ApplicationUser> userManager) : IUs
             return DuplicateEmail();
         }
 
-        return result.Succeeded
-            ? new UserResponse(user.Id, user.Email!, user.FullName)
-            : ToError(result.Errors);
+        if (!result.Succeeded)
+        {
+            return ToError(result.Errors);
+        }
+
+        var roleResult = await userManager.AddToRoleAsync(user, role);
+        if (!roleResult.Succeeded)
+        {
+            throw new InvalidOperationException(
+                $"No se pudo asignar el rol {role}: {string.Join(" ", roleResult.Errors.Select(error => error.Description))}");
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return new UserResponse(user.Id, user.Email!, user.FullName);
     }
 
     public async Task<UserResponse?> FindByCredentialsAsync(

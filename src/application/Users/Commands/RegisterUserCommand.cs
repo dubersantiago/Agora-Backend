@@ -1,4 +1,7 @@
 namespace application.Users.Commands;
 
-/// <summary>Registro público de usuario: email, contraseña y nombre opcional, sin roles (USR-001 D-02).</summary>
-public sealed record RegisterUserCommand(string Email, string Password, string? FullName);
+/// <summary>
+/// Alta de usuario por el admin (BE-01): email, contraseña, nombre opcional y rol opcional
+/// (<see cref="UserRoles.Cashier"/> si se omite).
+/// </summary>
+public sealed record RegisterUserCommand(string Email, string Password, string? FullName, string? Role = null);

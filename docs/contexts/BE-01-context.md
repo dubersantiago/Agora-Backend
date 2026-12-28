@@ -11,8 +11,8 @@
 - **Creado:** 2026-12-28
 - **Última actualización:** 2026-12-28
 - **Plan aprobado por el usuario:** sí (2026-12-28, bitácora fila 3)
-- **Tarea activa:** T-01
-- **Autorización de ejecución vigente:** T-01
+- **Tarea activa:** T-02
+- **Autorización de ejecución vigente:** T-02
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 Estados de contexto, tarea y decisión: los de `.claude/skills/sdd-planificacion/templates/context-template.md`.
@@ -70,7 +70,7 @@ Que exista el rol cajero y que solo el admin pueda crear usuarios.
 El orden importa: `register` se cierra antes de aceptar `role`; al revés, cualquiera podría crearse como `Admin`.
 
 ### T-01 — `register` solo para el admin
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-28, bitácora fila 9)
 - **Objetivo:** que solo el admin cree usuarios.
 - **Alcance:** `[Authorize(Roles = AppRoles.Admin)]` y respuestas 401/403 declaradas en `register`; comentarios que dicen que el registro es público (`AuthController`, `AdminSeeder`); `api.http` con el token del admin y el caso 401.
 - **Archivos previstos:** `src/api/Controllers/AuthController.cs`, `src/api/api.http`, `src/infrastructure/Identity/AdminSeeder.cs`
@@ -98,27 +98,40 @@ El orden importa: `register` se cierra antes de aceptar `role`; al revés, cualq
     - En ejecución (API y `agora-mysql` locales): sin token 401; admin 201; usuario sin rol 403; login del usuario nuevo 200; `/me` 200 con `roles: []`; OpenAPI con `Bearer` y 201/400/401/403/409 → `PASS`
     - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos
   - **Limitaciones / desvíos:** la prueba dejó el usuario `be01-t01@agora.test` en la base local. Sin tests automáticos de la autorización.
-  - **Commit:** pendiente
+  - **Commit:** `006821e`
 
 ### T-02 — Rol `Cajero` y campo `role` en `register`
-- **Estado:** `PENDING`
+- **Estado:** `READY_FOR_REVIEW`
 - **Objetivo:** que el admin cree usuarios con rol.
 - **Alcance:** nombres de rol en `application` para que el validador los use (`AppRoles` los referencia); `role` en `RegisterRequest`, `RegisterUserCommand`, validador, caso de uso e `IUserAccounts.CreateAsync`; `UserAccounts` crea el usuario y asigna el rol en una transacción; `AdminSeeder` crea `Cajero` siempre, también sin `ADMIN_*`; tests y `api.http`.
 - **Archivos previstos:** `src/application/Users/{UserRoles (nuevo),IUserAccounts}.cs`, `Commands/RegisterUserCommand.cs`, `Validators/RegisterUserCommandValidator.cs`, `UseCases/RegisterUserUseCase.cs`, `src/infrastructure/Identity/{AppRoles,AdminSeeder,UserAccounts}.cs`, `src/api/Contracts/Auth/RegisterRequest.cs`, `src/api/Controllers/AuthController.cs`, `src/api/api.http`, `tests/UnitTests/Application/{FakeUserAccounts,RegisterUserUseCaseTests,RegisterUserCommandValidatorTests}.cs`
 - **Dependencias:** T-01
 - **Decisiones requeridas:** D-02, D-03, D-04, D-05
 - **Criterios de aceptación:**
-  - [ ] Al arrancar existe el rol `Cajero`; un segundo arranque no falla.
-  - [ ] El usuario creado queda con el rol según D-05, inicia sesión y `/me` lo devuelve.
-  - [ ] Un `role` no permitido → 400 con error en `role`, sin crear el usuario.
-  - [ ] `register` con token de cajero → 403.
-  - [ ] El admin sembrado sigue con `Admin`; los usuarios existentes no cambian.
+  - [x] Al arrancar existe el rol `Cajero`; un segundo arranque no falla.
+  - [x] El usuario creado queda con el rol según D-05, inicia sesión y `/me` lo devuelve.
+  - [x] Un `role` no permitido → 400 con error en `role`, sin crear el usuario.
+  - [x] `register` con token de cajero → 403.
+  - [x] El admin sembrado sigue con `Admin`; los usuarios existentes no cambian.
 - **Verificaciones requeridas:**
-  - [ ] `dotnet build Agora.slnx`
-  - [ ] `dotnet format Agora.slnx --verify-no-changes`
-  - [ ] `dotnet test Agora.slnx`
-  - [ ] Prueba manual: crear cajero, login, `/me`, 403 y 400.
-  - [ ] Revisor genérico de `sdd-verificacion`.
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes`
+  - [x] `dotnet test Agora.slnx`
+  - [x] Prueba manual: crear cajero, login, `/me`, 403 y 400.
+  - [x] Revisor genérico de `sdd-verificacion`.
+- **Resultado:**
+  - **Hecho:** rol `Cajero` creado al arrancar; `register` acepta `role` opcional (`Cajero` por defecto o `Admin`); usuario y rol se guardan en una transacción; tests y `api.http`.
+  - **Archivos:** creados `src/application/Users/UserRoles.cs` · modificados `IUserAccounts.cs`, `RegisterUserCommand.cs`, `RegisterUserCommandValidator.cs`, `RegisterUserUseCase.cs`, `AppRoles.cs`, `AdminSeeder.cs`, `UserAccounts.cs`, `RegisterRequest.cs`, `AuthController.cs`, `api.http`, `FakeUserAccounts.cs`, `RegisterUserUseCaseTests.cs`, `RegisterUserCommandValidatorTests.cs`
+  - **Verificaciones:**
+    - `dotnet build Agora.slnx` → `PASS` (0 errores, 0 advertencias)
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS`
+    - `dotnet test Agora.slnx` → `PASS` (UnitTests 188/188, IntegrationTests 1/1)
+    - Local, dos arranques: rol `Cajero` creado una vez; admin `["Admin"]`; alta sin `role` 201 y `/me` `["Cajero"]`; cajero → `register` 403; `role: Cliente` → 400 sin crear usuario; usuario de T-01 sigue sin rol → `PASS`
+    - Alta con `role: Admin` en ejecución → `NOT_RUN` (cubierto por test unitario del caso de uso con fake)
+    - Rollback de la transacción si falla la asignación → `NOT_RUN` (no se forzó el fallo)
+    - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos
+  - **Limitaciones / desvíos:** quedan en la base local `be01-t01@agora.test` (sin rol) y `be01-t02@agora.test` (`Cajero`).
+  - **Commit:** pendiente
 
 ## 7. Impacto y riesgos
 
@@ -142,6 +155,12 @@ El orden importa: `register` se cierra antes de aceptar `role`; al revés, cualq
 | 6 | 2026-12-28 | T-01 | `IMPLEMENTATION` | `register` solo para `Admin`; comentarios y `api.http` | `AuthController.cs`, `api.http`, `AdminSeeder.cs` | — | Agente | — |
 | 7 | 2026-12-28 | T-01 | `VERIFICATION` | build, format, test (182/182 + 1/1), llamadas locales (401, 201, 403, OpenAPI), revisión en sesión principal | ver Resultado T-01 | `PASS` | Agente | — |
 | 8 | 2026-12-28 | T-01 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
+| 9 | 2026-12-28 | T-01 | `TASK_APPROVED` | Usuario: "apruebo T-01" | — | — | Usuario | — |
+| 10 | 2026-12-28 | T-01 | `COMMIT` | Visto en `git log`: "feat: restringe registro de usuarios solo a admin y actualiza documentación" | `git log` | — | Agente | `006821e` |
+| 11 | 2026-12-28 | T-02 | `TASK_AUTHORIZED` | Usuario: "vamos con T-02"; comprobaciones previas OK | — | — | Usuario | — |
+| 12 | 2026-12-28 | T-02 | `IMPLEMENTATION` | Rol `Cajero` y campo `role` | ver Resultado T-02 | — | Agente | — |
+| 13 | 2026-12-28 | T-02 | `VERIFICATION` | build, format, test (188/188 + 1/1), llamadas locales | ver Resultado T-02 | `PASS`; `NOT_RUN`: alta `Admin` en ejecución y rollback | Agente | — |
+| 14 | 2026-12-28 | T-02 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
 
 ## 9. Cierre
 
@@ -157,3 +176,4 @@ El orden importa: `register` se cierra antes de aceptar `role`; al revés, cualq
 
 | Commit | Tareas |
 |---|---|
+| `006821e` | T-01 |

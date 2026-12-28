@@ -41,6 +41,19 @@ public class RegisterUserUseCaseTests
         Assert.Null(_accounts.LastCreate!.Value.FullName);
     }
 
+    [Theory]
+    [InlineData(null, "Cajero")]
+    [InlineData("  ", "Cajero")]
+    [InlineData("Cajero", "Cajero")]
+    [InlineData(" Admin ", "Admin")]
+    public async Task Role_IsSentToAccountsWithCashierAsDefault(string? role, string expected)
+    {
+        var result = await _useCase.ExecuteAsync(new RegisterUserCommand("ana@agora.test", "Clave#1", null, role));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(expected, _accounts.LastCreateRole);
+    }
+
     [Fact]
     public async Task InvalidCommand_ReturnsValidationErrorsWithoutCallingAccounts()
     {

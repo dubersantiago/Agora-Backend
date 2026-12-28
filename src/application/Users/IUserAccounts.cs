@@ -10,13 +10,14 @@ namespace application.Users;
 public interface IUserAccounts
 {
     /// <summary>
-    /// Crea el usuario. Devuelve <see cref="ErrorType.Conflict"/> si el email ya está registrado y
+    /// Crea el usuario con el rol indicado. Devuelve <see cref="ErrorType.Conflict"/> si el email ya está registrado y
     /// <see cref="ErrorType.Validation"/> si la contraseña no cumple la política o Identity rechaza el email.
     /// </summary>
     Task<Result<UserResponse>> CreateAsync(
         string email,
         string password,
         string? fullName,
+        string role,
         CancellationToken cancellationToken);
 
     /// <summary>

@@ -29,7 +29,8 @@ public sealed class AuthController(RegisterUserUseCase registerUser, LoginUseCas
         var command = new RegisterUserCommand(
             request.Email ?? string.Empty,
             request.Password ?? string.Empty,
-            request.FullName);
+            request.FullName,
+            request.Role);
         var result = await registerUser.ExecuteAsync(command, cancellationToken);
 
         // Sin Location: no hay un endpoint para consultar un usuario por id.

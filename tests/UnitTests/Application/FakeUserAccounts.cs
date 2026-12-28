@@ -11,6 +11,8 @@ internal sealed class FakeUserAccounts : IUserAccounts
 
     public (string Email, string Password, string? FullName)? LastCreate { get; private set; }
 
+    public string? LastCreateRole { get; private set; }
+
     /// <summary>Si tiene valor, <see cref="CreateAsync"/> devuelve este error en lugar de crear el usuario.</summary>
     public Error? CreateError { get; set; }
 
@@ -18,10 +20,12 @@ internal sealed class FakeUserAccounts : IUserAccounts
         string email,
         string password,
         string? fullName,
+        string role,
         CancellationToken cancellationToken)
     {
         Calls++;
         LastCreate = (email, password, fullName);
+        LastCreateRole = role;
 
         Result<UserResponse> result = CreateError is null
             ? new UserResponse(Guid.NewGuid(), email, fullName)

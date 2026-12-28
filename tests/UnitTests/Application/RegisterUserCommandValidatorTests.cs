@@ -82,4 +82,15 @@ public class RegisterUserCommandValidatorTests
 
         Assert.True(result.IsValid);
     }
+
+    [Theory]
+    [InlineData("Cliente")]
+    [InlineData("cajero")]
+    public void UnknownRole_IsInvalid(string role)
+    {
+        var result = _validator.Validate(new RegisterUserCommand("ana@agora.test", "Clave#1", null, role));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(nameof(RegisterUserCommand.Role), error.PropertyName);
+    }
 }

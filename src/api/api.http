@@ -277,7 +277,8 @@ Accept: application/json
 {
   "email": "ana@agora.test",
   "password": "Clave#123",
-  "fullName": "Ana Pérez"
+  "fullName": "Ana Pérez",
+  "role": "Cajero"
 }
 
 ###
@@ -304,6 +305,20 @@ Accept: application/json
 {
   "email": "no-es-un-email",
   "password": "corta"
+}
+
+###
+
+# Rol no permitido (400 con error en role). role es opcional: Cajero (por defecto) o Admin
+POST {{api_HostAddress}}/api/auth/register
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "beto@agora.test",
+  "password": "Clave#123",
+  "role": "Cliente"
 }
 
 ###

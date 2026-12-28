@@ -4,15 +4,15 @@
 
 - **ID:** BE-01
 - **Modo:** normal (autenticación y autorización; además cambia un contrato público)
-- **Estado del contexto:** `IN_PROGRESS`
+- **Estado del contexto:** `COMPLETED` (2026-12-28, bitácora fila 18)
 - **Spec / brief:** tarjeta de Trello BE-01 (https://trello.com/c/gAFIdDJG) y su desglose en Backlog POS
 - **Área:** `src/infrastructure/Identity/`, `src/api/Controllers/AuthController.cs`, `src/api/api.http`
 - **Rama de trabajo:** `development`
 - **Creado:** 2026-12-28
 - **Última actualización:** 2026-12-28
 - **Plan aprobado por el usuario:** sí (2026-12-28, bitácora fila 3)
-- **Tarea activa:** T-02
-- **Autorización de ejecución vigente:** T-02
+- **Tarea activa:** ninguna
+- **Autorización de ejecución vigente:** ninguna
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 Estados de contexto, tarea y decisión: los de `.claude/skills/sdd-planificacion/templates/context-template.md`.
@@ -101,7 +101,7 @@ El orden importa: `register` se cierra antes de aceptar `role`; al revés, cualq
   - **Commit:** `006821e`
 
 ### T-02 — Rol `Cajero` y campo `role` en `register`
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-28, bitácora fila 15)
 - **Objetivo:** que el admin cree usuarios con rol.
 - **Alcance:** nombres de rol en `application` para que el validador los use (`AppRoles` los referencia); `role` en `RegisterRequest`, `RegisterUserCommand`, validador, caso de uso e `IUserAccounts.CreateAsync`; `UserAccounts` crea el usuario y asigna el rol en una transacción; `AdminSeeder` crea `Cajero` siempre, también sin `ADMIN_*`; tests y `api.http`.
 - **Archivos previstos:** `src/application/Users/{UserRoles (nuevo),IUserAccounts}.cs`, `Commands/RegisterUserCommand.cs`, `Validators/RegisterUserCommandValidator.cs`, `UseCases/RegisterUserUseCase.cs`, `src/infrastructure/Identity/{AppRoles,AdminSeeder,UserAccounts}.cs`, `src/api/Contracts/Auth/RegisterRequest.cs`, `src/api/Controllers/AuthController.cs`, `src/api/api.http`, `tests/UnitTests/Application/{FakeUserAccounts,RegisterUserUseCaseTests,RegisterUserCommandValidatorTests}.cs`
@@ -131,7 +131,7 @@ El orden importa: `register` se cierra antes de aceptar `role`; al revés, cualq
     - Rollback de la transacción si falla la asignación → `NOT_RUN` (no se forzó el fallo)
     - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos
   - **Limitaciones / desvíos:** quedan en la base local `be01-t01@agora.test` (sin rol) y `be01-t02@agora.test` (`Cajero`).
-  - **Commit:** pendiente
+  - **Commit:** `43fd922`
 
 ## 7. Impacto y riesgos
 
@@ -161,14 +161,18 @@ El orden importa: `register` se cierra antes de aceptar `role`; al revés, cualq
 | 12 | 2026-12-28 | T-02 | `IMPLEMENTATION` | Rol `Cajero` y campo `role` | ver Resultado T-02 | — | Agente | — |
 | 13 | 2026-12-28 | T-02 | `VERIFICATION` | build, format, test (188/188 + 1/1), llamadas locales | ver Resultado T-02 | `PASS`; `NOT_RUN`: alta `Admin` en ejecución y rollback | Agente | — |
 | 14 | 2026-12-28 | T-02 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
+| 15 | 2026-12-28 | T-02 | `TASK_APPROVED` | Usuario: "apruebo T-02" | — | — | Usuario | — |
+| 16 | 2026-12-28 | T-02 | `COMMIT` | Visto en `git log`: "feat: agrega rol opcional en registro de usuarios y actualiza documentación correspondiente" | `git log` | — | Agente | `43fd922` |
+| 17 | 2026-12-28 | — | `VERIFICATION` | Global: `dotnet build Agora.slnx` (0 errores, 0 advertencias) y `dotnet test` (188/188 + 1/1) | comandos indicados | `PASS` | Agente | — |
+| 18 | 2026-12-28 | — | `CLOSURE` | Usuario: "cierra BE-01". `register` solo para `Admin`, con `role` opcional `Cajero`/`Admin`. La bitácora de creación de usuarios queda para BE-02 (D-01) | — | — | Usuario | — |
 
 ## 9. Cierre
 
-- [ ] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario.
-- [ ] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`.
-- [ ] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx`
-- [ ] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora.
-- [ ] La bitácora está al día.
+- [x] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario.
+- [x] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`.
+- [x] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx`
+- [x] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora.
+- [x] La bitácora está al día.
 
 **Excepciones aceptadas:** ninguna
 
@@ -177,3 +181,4 @@ El orden importa: `register` se cierra antes de aceptar `role`; al revés, cualq
 | Commit | Tareas |
 |---|---|
 | `006821e` | T-01 |
+| `43fd922` | T-02 |

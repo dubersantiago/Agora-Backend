@@ -4,15 +4,15 @@
 
 - **ID:** BE-02 (numeración de Trello; en `backend.md` del 2026-12-11 esta historia es BE-05)
 - **Modo:** normal (migración y esquema de base de datos)
-- **Estado del contexto:** `IN_PROGRESS`
+- **Estado del contexto:** `COMPLETED` (2026-12-28, bitácora fila 35)
 - **Spec / brief:** tarjeta de Trello BE-02 (https://trello.com/c/Hgajgk3c) y sus dos tarjetas de Backlog POS
 - **Área:** `src/domain/`, `src/application/`, `src/infrastructure/Persistence/`, `src/infrastructure/Identity/`, `src/api/Controllers/`
 - **Rama de trabajo:** `teat/backend-BE` (mismo commit que `development` al planificar)
 - **Creado:** 2026-12-28
 - **Última actualización:** 2026-12-28
 - **Plan aprobado por el usuario:** sí (2026-12-28, bitácora fila 3)
-- **Tarea activa:** T-04
-- **Autorización de ejecución vigente:** T-04
+- **Tarea activa:** ninguna
+- **Autorización de ejecución vigente:** ninguna
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 Estados de contexto, tarea y decisión: los de `.claude/skills/sdd-planificacion/templates/context-template.md`.
@@ -173,7 +173,7 @@ Notas técnicas comunes: entidad `AuditEntry` en `domain/Audit/`, tabla `AuditEn
   - **Commit:** `efa580f`
 
 ### T-04 — Borrar un producto escribe en la bitácora
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-28, bitácora fila 32)
 - **Objetivo:** que ningún borrado de producto quede sin registro (R-AUD-01).
 - **Alcance:** `PRODUCTO_ELIMINADO` con todos los campos del producto en `Before`, en el mismo guardado que el borrado; quién actúa desde el token; tests. No incluye concurrencia (D-06).
 - **Archivos previstos:** `ProductsController.cs`, `DeleteProductUseCase.cs`, `ProductAudit.cs`, `AuditActions.cs`, `DeleteProductUseCaseTests.cs`, `ProductAuditAtomicityTests.cs`
@@ -201,7 +201,7 @@ Notas técnicas comunes: entidad `AuditEntry` en `domain/Audit/`, tabla `AuditEn
     - Fallo de la entrada al borrar contra MySQL → `NOT_RUN` (cubierto con SQLite, D-03 a)
     - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos
   - **Limitaciones / desvíos:** la concurrencia sigue sin tratar (D-06).
-  - **Commit:** pendiente
+  - **Commit:** `9b2d001`
 
 ## 7. Impacto y riesgos
 
@@ -213,7 +213,7 @@ Notas técnicas comunes: entidad `AuditEntry` en `domain/Audit/`, tabla `AuditEn
   - Con D-03 a), los tests no cubren diferencias propias de MySQL.
   - Aplicar la migración en otro entorno requiere autorización aparte.
 - **Observaciones fuera de alcance:**
-  - `DELETE /api/products/{id}` borra productos sin dejar registro; los docs piden no borrar (R-CAT-17).
+  - `DELETE /api/products/{id}` sigue borrando productos (con registro desde T-04); los docs piden no borrar (R-CAT-17).
   - Los docs locales y Trello numeran las historias distinto.
   - Revisión de huecos (bitácora fila 23): ediciones simultáneas del mismo producto dejan un `Before` desactualizado; `DELETE` de producto no deja entrada. D-06: el borrado se trabaja en T-04; la concurrencia queda fuera.
 
@@ -252,13 +252,26 @@ Notas técnicas comunes: entidad `AuditEntry` en `domain/Audit/`, tabla `AuditEn
 | 29 | 2026-12-28 | T-04 | `IMPLEMENTATION` | Bitácora al borrar producto | ver Resultado T-04 | — | Agente | — |
 | 30 | 2026-12-28 | T-04 | `VERIFICATION` | build, format, test (196/196 + 16/16), prueba local, revisión en sesión principal | ver Resultado T-04 | `PASS`; `NOT_RUN`: fallo de la entrada en MySQL | Agente | — |
 | 31 | 2026-12-28 | T-04 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
+| 32 | 2026-12-28 | T-04 | `TASK_APPROVED` | Usuario: "listo apruebo T-04 con esto podemos cerrar BE-02" | — | — | Usuario | — |
+| 33 | 2026-12-28 | T-04 | `COMMIT` | "feat: agrega auditoría al borrar productos y actualiza pruebas correspondientes" (7 archivos, los de T-04) | `git show --stat` | — | Agente | `9b2d001` |
+| 34 | 2026-12-28 | — | `VERIFICATION` | Global: `dotnet build Agora.slnx` (0 errores, advertencias `NU1903`) y `dotnet test Agora.slnx` (196/196 + 16/16) | comandos indicados | `PASS` | Agente | — |
+| 35 | 2026-12-28 | — | `CLOSURE` | Mismo mensaje que fila 32. Bitácora de solo inserción; registran crear, editar y borrar producto y crear usuario. Quedan fuera la concurrencia (D-06) y los eventos de login (BE-07) | — | — | Usuario | — |
 
 ## 9. Cierre
 
-- [ ] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario.
-- [ ] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`.
-- [ ] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx`
-- [ ] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora.
-- [ ] La bitácora está al día.
+- [x] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario.
+- [x] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`.
+- [x] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx`
+- [x] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora.
+- [x] La bitácora está al día.
 
 **Excepciones aceptadas:** ninguna
+
+**Commits:**
+
+| Commit | Tareas |
+|---|---|
+| `e4c72ec` | T-01 |
+| `913ac7b` | T-02 |
+| `efa580f` | T-03 |
+| `9b2d001` | T-04 |

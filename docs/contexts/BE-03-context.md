@@ -4,15 +4,15 @@
 
 - **ID:** BE-03 (numeración de Trello; en `backend.md` del 2026-12-11 es BE-02)
 - **Modo:** normal (autenticación y autorización, migración, contrato nuevo)
-- **Estado del contexto:** `IN_PROGRESS`
+- **Estado del contexto:** `COMPLETED` (2026-12-28, bitácora fila 35)
 - **Spec / brief:** tarjeta de Trello BE-03 (https://trello.com/c/M5vMeYQP)
 - **Área:** `src/application/Users/`, `src/infrastructure/Identity/`, `src/infrastructure/Persistence/`, `src/api/`
 - **Rama de trabajo:** `teat/backend-BE`
 - **Creado:** 2026-12-28
 - **Última actualización:** 2026-12-28
 - **Plan aprobado por el usuario:** sí (2026-12-28, bitácora fila 3)
-- **Tarea activa:** T-05
-- **Autorización de ejecución vigente:** T-05
+- **Tarea activa:** ninguna
+- **Autorización de ejecución vigente:** ninguna
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 Estados de contexto, tarea y decisión: los de `.claude/skills/sdd-planificacion/templates/context-template.md`.
@@ -166,7 +166,7 @@ Verificaciones de todas las tareas: `dotnet build Agora.slnx`, `dotnet format Ag
   - **Commit:** `d7ed1e5`
 
 ### T-05 — Listar usuarios (si D-04 a)
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-28, bitácora fila 34)
 - **Objetivo:** que el admin vea a quién administrar.
 - **Alcance:** `GET /api/users` con `id`, `email`, `fullName`, `role`, `isActive`.
 - **Archivos previstos:** `UsersController.cs`, `application/Users/`, `UserAccounts.cs`, tests
@@ -233,13 +233,27 @@ Verificaciones de todas las tareas: `dotnet build Agora.slnx`, `dotnet format Ag
 | 31 | 2026-12-28 | T-05 | `SCOPE_CHANGE` | Menor: valor de `role` sin rol o con dos roles | — | — | Agente | — |
 | 32 | 2026-12-28 | T-05 | `VERIFICATION` | build, format, test (210/210 + 35/35), prueba de API, revisión en sesión principal | ver Resultado T-05 | `PASS` | Agente | — |
 | 33 | 2026-12-28 | T-05 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
+| 34 | 2026-12-28 | T-05 | `TASK_APPROVED` | Usuario: "apruebo T-05 y cierra BE-03" | — | — | Usuario | — |
+| 35 | 2026-12-28 | — | `CLOSURE` | Mismo mensaje; T-01 a T-05 aprobadas; commit de T-05 pendiente | `dotnet build Agora.slnx && dotnet test Agora.slnx` | `PASS` (0 errores; 210/210 + 35/35) | Usuario + Agente | — |
 
 ## 9. Cierre
 
-- [ ] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario.
-- [ ] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`.
-- [ ] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx`
-- [ ] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora.
-- [ ] La bitácora está al día.
+- [x] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario.
+- [x] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`.
+- [x] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx`
+- [x] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora.
+- [x] La bitácora está al día.
 
 **Excepciones aceptadas:** ninguna
+
+**Commits:**
+
+| Commit | Tareas |
+|---|---|
+| `1dbd869` | T-01 |
+| `829908b` | T-02 |
+| `7575825` | T-03 |
+| `d7ed1e5` | T-04 |
+| pendiente | T-05 |
+
+**Resumen:** el admin ya puede listar usuarios, activarlos o desactivarlos, cambiarles el rol y la clave; cada cambio queda en la bitácora y corta las sesiones del usuario afectado.

@@ -4,15 +4,15 @@
 
 - **ID:** BE-03 (numeración de Trello; en `backend.md` del 2026-12-11 es BE-02)
 - **Modo:** normal (autenticación y autorización, migración, contrato nuevo)
-- **Estado del contexto:** `PLAN_APPROVED`
+- **Estado del contexto:** `IN_PROGRESS`
 - **Spec / brief:** tarjeta de Trello BE-03 (https://trello.com/c/M5vMeYQP)
 - **Área:** `src/application/Users/`, `src/infrastructure/Identity/`, `src/infrastructure/Persistence/`, `src/api/`
 - **Rama de trabajo:** `teat/backend-BE`
 - **Creado:** 2026-12-28
 - **Última actualización:** 2026-12-28
 - **Plan aprobado por el usuario:** sí (2026-12-28, bitácora fila 3)
-- **Tarea activa:** ninguna
-- **Autorización de ejecución vigente:** ninguna
+- **Tarea activa:** T-02
+- **Autorización de ejecución vigente:** T-02
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 Estados de contexto, tarea y decisión: los de `.claude/skills/sdd-planificacion/templates/context-template.md`.
@@ -94,19 +94,30 @@ Verificaciones de todas las tareas: `dotnet build Agora.slnx`, `dotnet format Ag
     - API local: activo login 200 y `/me` 200; inactivo `/me` 401, login 401, GET público 200; sello renovado `/me` 401; nuevo login 200 → `PASS`
     - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos
   - **Limitaciones / desvíos:** ajustes menores: el token lleva el hash del sello y no el sello; el valor por defecto `true` se puso a mano en la migración generada. T-02 y T-03 deben renovar el sello al cambiar estado o rol.
-  - **Commit:** pendiente
+  - **Commit:** `1dbd869`
 
 ### T-02 — Desactivar (y reactivar)
-- **Estado:** `PENDING`
+- **Estado:** `READY_FOR_REVIEW`
 - **Objetivo:** cambiar el estado de un usuario.
 - **Alcance:** `PUT /api/users/{id}/status` con `isActive`; `USUARIO_DESACTIVADO` / `USUARIO_ACTIVADO`.
 - **Archivos previstos:** `UsersController.cs` (nuevo), `Contracts/Users/`, `application/Users/`, `UserAccounts.cs`, `AuditActions.cs`, `DependencyInjection.cs`, tests
 - **Dependencias:** T-01
 - **Decisiones requeridas:** D-02, D-03
 - **Criterios de aceptación:**
-  - [ ] Solo `Admin` (401 / 403); usuario inexistente → 404.
-  - [ ] Cambia el estado y deja la entrada; sin cambio real no deja nada.
-  - [ ] Se cumple D-02.
+  - [x] Solo `Admin` (401 / 403); usuario inexistente → 404.
+  - [x] Cambia el estado y deja la entrada; sin cambio real no deja nada.
+  - [x] Se cumple D-02.
+- **Resultado:**
+  - **Hecho:** `PUT /api/users/{id}/status` con `isActive`, solo `Admin`; responde 204. El admin no puede desactivarse (409). Cada cambio renueva el sello de seguridad y deja `USUARIO_DESACTIVADO` o `USUARIO_ACTIVADO` en la misma transacción.
+  - **Archivos:** creados `UsersController.cs`, `Contracts/Users/UpdateUserStatusRequest.cs`, `ChangeUserStatusCommand.cs`, `ChangeUserStatusCommandValidator.cs`, `ChangeUserStatusUseCase.cs`, `UserStatusTests.cs`, `ChangeUserStatusUseCaseTests.cs` · modificados `application/DependencyInjection.cs`, `IUserAccounts.cs`, `AuditActions.cs`, `UserAccounts.cs`, `FakeUserAccounts.cs`
+  - **Verificaciones:**
+    - `dotnet build Agora.slnx` → `PASS` (0 errores, 6 advertencias `NU1903`)
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (exit 0)
+    - `dotnet test Agora.slnx` → `PASS` (UnitTests 200/200, IntegrationTests 24/24)
+    - API y MySQL locales: sin token 401, `Cajero` 403, inexistente 404, sin `isActive` 400, admin a sí mismo 409, desactivar y reactivar 204, token anterior 401, login inactivo 401, login reactivado 200, entradas en `AuditEntries` → `PASS`
+    - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos
+  - **Limitaciones / desvíos:** la spec no define la respuesta: se eligió 204 sin cuerpo. `NU1903` (`Microsoft.Bcl.Cryptography` 10.0.2, gravedad alta) queda fuera de alcance. La prueba local dejó el usuario `t02-prueba@agora.test` inactivo y sus entradas de bitácora en la base de desarrollo.
+  - **Commit:** pendiente
 
 ### T-03 — Cambiar rol
 - **Estado:** `PENDING`
@@ -165,6 +176,11 @@ Verificaciones de todas las tareas: `dotnet build Agora.slnx`, `dotnet format Ag
 | 7 | 2026-12-28 | T-01 | `VERIFICATION` | build, format, test (196/196 + 20/20), migración en local, prueba de API, revisión en sesión principal | ver Resultado T-01 | `PASS` | Agente | — |
 | 8 | 2026-12-28 | T-01 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
 | 9 | 2026-12-28 | T-01 | `TASK_APPROVED` | Usuario: "apruebo T-01" | — | — | Usuario | — |
+| 10 | 2026-12-28 | T-01 | `COMMIT` | feat: implementar desactivación de usuarios y validación de sesión con sello de seguridad | `git log` | — | Usuario | `1dbd869` |
+| 11 | 2026-12-28 | T-02 | `TASK_AUTHORIZED` | Usuario: "inicia con T-02"; comprobaciones previas OK | — | — | Usuario | — |
+| 12 | 2026-12-28 | T-02 | `IMPLEMENTATION` | Activar y desactivar usuarios | ver Resultado T-02 | — | Agente | — |
+| 13 | 2026-12-28 | T-02 | `VERIFICATION` | build, format, test (200/200 + 24/24), prueba de API y MySQL, revisión en sesión principal | ver Resultado T-02 | `PASS` | Agente | — |
+| 14 | 2026-12-28 | T-02 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
 
 ## 9. Cierre
 

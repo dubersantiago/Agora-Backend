@@ -23,6 +23,13 @@ public interface IUserAccounts
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Activa o desactiva el usuario, corta sus sesiones y lo registra en la bitácora a nombre de
+    /// <paramref name="actor"/>, todo o nada. Si ya está en ese estado no cambia ni registra nada. Devuelve
+    /// <see cref="ErrorType.NotFound"/> si el usuario no existe.
+    /// </summary>
+    Task<Result> SetActiveAsync(Guid userId, bool isActive, Actor actor, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Devuelve el usuario si el email existe, la contraseña es correcta y está activo; si no, <c>null</c> (sin
     /// distinguir qué falló).
     /// </summary>

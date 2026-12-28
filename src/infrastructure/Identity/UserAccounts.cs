@@ -77,6 +77,52 @@ public sealed class UserAccounts(
         return new UserResponse(user.Id, user.Email!, user.FullName);
     }
 
+    public async Task<Result> SetActiveAsync(
+        Guid userId,
+        bool isActive,
+        Actor actor,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return Error.NotFound($"No existe el usuario {userId}.");
+        }
+
+        if (user.IsActive == isActive)
+        {
+            return Result.Success();
+        }
+
+        // Cambio y bitácora en una sola transacción (R-AUD-01).
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        // Renovar el sello guarda el usuario completo y deja sin efecto sus tokens (BE-03 D-01).
+        user.IsActive = isActive;
+        var result = await userManager.UpdateSecurityStampAsync(user);
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(
+                $"No se pudo cambiar el estado: {string.Join(" ", result.Errors.Select(error => error.Description))}");
+        }
+
+        audit.Add(AuditEntry.Create(
+            actor.Id,
+            actor.Email,
+            isActive ? AuditActions.UserActivated : AuditActions.UserDeactivated,
+            "Usuario",
+            user.Id.ToString(),
+            before: AuditJson.Serialize(new { isActive = !isActive }),
+            after: AuditJson.Serialize(new { isActive })));
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return Result.Success();
+    }
+
     public async Task<UserResponse?> FindByCredentialsAsync(
         string email,
         string password,

@@ -11,6 +11,7 @@ public sealed class RegisterUserUseCase(
 {
     public async Task<Result<UserResponse>> ExecuteAsync(
         RegisterUserCommand command,
+        Actor actor,
         CancellationToken cancellationToken = default)
     {
         var validation = await validator.ValidateAsync(command, cancellationToken);
@@ -24,6 +25,7 @@ public sealed class RegisterUserUseCase(
 
         var role = string.IsNullOrWhiteSpace(command.Role) ? UserRoles.Cashier : command.Role.Trim();
 
-        return await accounts.CreateAsync(command.Email.Trim(), command.Password, fullName, role, cancellationToken);
+        return await accounts.CreateAsync(
+            command.Email.Trim(), command.Password, fullName, role, actor, cancellationToken);
     }
 }

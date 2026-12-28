@@ -1,5 +1,3 @@
-using System.Text.Encodings.Web;
-using System.Text.Json;
 using application.Common;
 using application.Products.Dtos;
 using domain.Audit;
@@ -10,12 +8,6 @@ namespace application.Products.UseCases;
 internal static class ProductAudit
 {
     private const string EntityType = "Producto";
-
-    // Sin escapar tildes ni ñ: el JSON solo se guarda en la base.
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
 
     public static void Created(IAuditRepository audit, Actor actor, ProductResponse product) =>
         Add(audit, actor, AuditActions.ProductCreated, product.Id, before: null, Fields(product));
@@ -81,6 +73,6 @@ internal static class ProductAudit
             action,
             EntityType,
             productId.ToString(),
-            before is null ? null : JsonSerializer.Serialize(before, JsonOptions),
-            JsonSerializer.Serialize(after, JsonOptions)));
+            before is null ? null : AuditJson.Serialize(before),
+            AuditJson.Serialize(after)));
 }

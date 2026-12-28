@@ -11,8 +11,8 @@
 - **Creado:** 2026-12-28
 - **Última actualización:** 2026-12-28
 - **Plan aprobado por el usuario:** sí (2026-12-28, bitácora fila 3)
-- **Tarea activa:** T-02
-- **Autorización de ejecución vigente:** T-02
+- **Tarea activa:** T-03
+- **Autorización de ejecución vigente:** T-03
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 Estados de contexto, tarea y decisión: los de `.claude/skills/sdd-planificacion/templates/context-template.md`.
@@ -105,7 +105,7 @@ Notas técnicas comunes: entidad `AuditEntry` en `domain/Audit/`, tabla `AuditEn
   - **Commit:** `e4c72ec`
 
 ### T-02 — Crear y editar producto escriben en la bitácora
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-28, bitácora fila 15)
 - **Objetivo:** R-AUD-01 en productos.
 - **Alcance:** pasar quién actúa (id y email del token) del controller al caso de uso; agregar las entradas antes del `SaveChangesAsync` existente; tests de atomicidad en ambos sentidos.
 - **Archivos previstos:** `src/api/Controllers/{ApiControllerBase,ProductsController}.cs`, `src/application/Products/UseCases/{CreateProductUseCase,UpdateProductUseCase}.cs`, un tipo para el actor en `src/application/Common/`, tests y fake en `tests/UnitTests/Application/`, `tests/IntegrationTests/`
@@ -137,25 +137,37 @@ Notas técnicas comunes: entidad `AuditEntry` en `domain/Audit/`, tabla `AuditEn
     - Fallo de la entrada contra MySQL → `NOT_RUN` (cubierto con SQLite, D-03 a)
     - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos
   - **Limitaciones / desvíos:** el registro afectado se guarda por Id del producto, no por SKU (el SKU puede cambiar). La prueba dejó en la base local la categoría `BE-02 prueba`, el producto `BE02-001` y cuatro entradas.
-  - **Commit:** pendiente
+  - **Commit:** `913ac7b`
 
 ### T-03 — Crear usuarios escribe en la bitácora
-- **Estado:** `PENDING` (D-01 a)
+- **Estado:** `READY_FOR_REVIEW` (D-01 a)
 - **Objetivo:** cubrir "crear usuarios" de R-AUD-03.
 - **Alcance:** pasar quién actúa hasta `IUserAccounts.CreateAsync`; agregar `USUARIO_CREADO` (email y rol, sin clave) dentro de la transacción existente.
 - **Archivos previstos:** `src/api/Controllers/AuthController.cs`, `src/application/Users/{IUserAccounts.cs,UseCases/RegisterUserUseCase.cs}`, `src/infrastructure/Identity/UserAccounts.cs`, `tests/UnitTests/Application/{FakeUserAccounts,RegisterUserUseCaseTests}.cs`, `tests/IntegrationTests/`
 - **Dependencias:** T-01, T-02
 - **Decisiones requeridas:** D-01, D-03
 - **Criterios de aceptación:**
-  - [ ] `register` correcto deja una entrada con el admin como usuario, sin la clave.
-  - [ ] Email repetido o datos inválidos no dejan entrada.
-  - [ ] Si la entrada no se puede guardar, el usuario no se crea.
+  - [x] `register` correcto deja una entrada con el admin como usuario, sin la clave.
+  - [x] Email repetido o datos inválidos no dejan entrada.
+  - [x] Si la entrada no se puede guardar, el usuario no se crea.
 - **Verificaciones requeridas:**
-  - [ ] `dotnet build Agora.slnx`
-  - [ ] `dotnet format Agora.slnx --verify-no-changes`
-  - [ ] `dotnet test Agora.slnx`
-  - [ ] Prueba manual: `register` y mirar la tabla.
-  - [ ] Revisor genérico de `sdd-verificacion`.
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes`
+  - [x] `dotnet test Agora.slnx`
+  - [x] Prueba manual: `register` y mirar la tabla.
+  - [x] Revisor genérico de `sdd-verificacion`.
+- **Resultado:**
+  - **Hecho:** `register` agrega `USUARIO_CREADO` (email, nombre y rol, sin clave) dentro de la transacción de usuario y rol.
+  - **Archivos:** creados `application/Common/AuditJson.cs`, `tests/IntegrationTests/Audit/UserAuditAtomicityTests.cs` · modificados `AuthController.cs`, `IUserAccounts.cs`, `RegisterUserUseCase.cs`, `UserAccounts.cs`, `AuditActions.cs`, `ProductAudit.cs`, `FakeUserAccounts.cs`, `RegisterUserUseCaseTests.cs`
+  - **Verificaciones:**
+    - `dotnet build Agora.slnx` → `PASS` (0 errores; solo advertencias `NU1903` previas)
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (exit 0)
+    - `dotnet test Agora.slnx` → `PASS` (UnitTests 196/196, IntegrationTests 13/13)
+    - API y `agora-mysql` locales: `register` 201, repetido 409, sin token 401; una sola entrada `USUARIO_CREADO`, sin clave → `PASS`
+    - Fallo de la entrada contra MySQL → `NOT_RUN` (cubierto con SQLite, D-03 a)
+    - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos
+  - **Limitaciones / desvíos:** ajuste menor: el serializador JSON pasó a `AuditJson` para usarlo también en `ProductAudit`. La prueba dejó en la base local el usuario `be02-t03@agora.test`.
+  - **Commit:** pendiente
 
 ## 7. Impacto y riesgos
 
@@ -188,6 +200,13 @@ Notas técnicas comunes: entidad `AuditEntry` en `domain/Audit/`, tabla `AuditEn
 | 12 | 2026-12-28 | T-02 | `IMPLEMENTATION` | Bitácora en crear y editar producto | ver Resultado T-02 | — | Agente | — |
 | 13 | 2026-12-28 | T-02 | `VERIFICATION` | regresión, build, format, test (196/196 + 9/9), prueba local, revisión en sesión principal | ver Resultado T-02 | `PASS`; `NOT_RUN`: fallo de la entrada en MySQL | Agente | — |
 | 14 | 2026-12-28 | T-02 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
+| 15 | 2026-12-28 | T-02 | `TASK_APPROVED` | Usuario: "apruebo T-02, ya hice commit, vamos con T-03" | — | — | Usuario | — |
+| 16 | 2026-12-28 | T-02 | `COMMIT` | "feat: agrega auditoría en creación y edición de productos con pruebas correspondientes" (12 archivos, los de T-02) | `git show --stat` | — | Agente | `913ac7b` |
+| 17 | 2026-12-28 | T-03 | `TASK_AUTHORIZED` | Mismo mensaje; comprobaciones previas OK | — | — | Usuario | — |
+| 18 | 2026-12-28 | T-03 | `IMPLEMENTATION` | Bitácora al crear usuarios | ver Resultado T-03 | — | Agente | — |
+| 19 | 2026-12-28 | T-03 | `SCOPE_CHANGE` | Menor: `AuditJson` compartido; toca `ProductAudit.cs` | — | — | Agente | — |
+| 20 | 2026-12-28 | T-03 | `VERIFICATION` | build, format, test (196/196 + 13/13), prueba local, revisión en sesión principal | ver Resultado T-03 | `PASS`; `NOT_RUN`: fallo de la entrada en MySQL | Agente | — |
+| 21 | 2026-12-28 | T-03 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
 
 ## 9. Cierre
 

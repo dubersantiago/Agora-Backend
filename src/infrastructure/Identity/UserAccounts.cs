@@ -1,6 +1,7 @@
 using application.Common;
 using application.Users;
 using application.Users.Dtos;
+using domain.Audit;
 using infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,10 @@ using MySqlConnector;
 
 namespace infrastructure.Identity;
 
-public sealed class UserAccounts(UserManager<ApplicationUser> userManager, AgoraDbContext dbContext) : IUserAccounts
+public sealed class UserAccounts(
+    UserManager<ApplicationUser> userManager,
+    AgoraDbContext dbContext,
+    IAuditRepository audit) : IUserAccounts
 {
     private const string EmailField = "Email";
     private const string PasswordField = "Password";
@@ -22,6 +26,7 @@ public sealed class UserAccounts(UserManager<ApplicationUser> userManager, Agora
         string password,
         string? fullName,
         string role,
+        Actor actor,
         CancellationToken cancellationToken)
     {
         // UserName = email: el login es por email (D-03) y el índice único de NormalizedUserName impide emails
@@ -31,7 +36,7 @@ public sealed class UserAccounts(UserManager<ApplicationUser> userManager, Agora
         // UserManager (registrado por AddIdentityCore) no recibe el token: se respeta al menos antes de guardar.
         cancellationToken.ThrowIfCancellationRequested();
 
-        // Usuario y rol en una sola transacción: si falla el rol, no queda un usuario sin él.
+        // Usuario, rol y bitácora en una sola transacción (R-AUD-01): si falla algo, no queda nada.
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
         IdentityResult result;
@@ -57,6 +62,15 @@ public sealed class UserAccounts(UserManager<ApplicationUser> userManager, Agora
             throw new InvalidOperationException(
                 $"No se pudo asignar el rol {role}: {string.Join(" ", roleResult.Errors.Select(error => error.Description))}");
         }
+
+        audit.Add(AuditEntry.Create(
+            actor.Id,
+            actor.Email,
+            AuditActions.UserCreated,
+            "Usuario",
+            user.Id.ToString(),
+            after: AuditJson.Serialize(new { email, fullName, role })));
+        await dbContext.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
 

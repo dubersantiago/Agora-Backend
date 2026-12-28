@@ -26,12 +26,17 @@ public sealed class AuthController(RegisterUserUseCase registerUser, LoginUseCas
         RegisterRequest request,
         CancellationToken cancellationToken)
     {
+        if (CurrentActor() is not { } actor)
+        {
+            return Unauthorized();
+        }
+
         var command = new RegisterUserCommand(
             request.Email ?? string.Empty,
             request.Password ?? string.Empty,
             request.FullName,
             request.Role);
-        var result = await registerUser.ExecuteAsync(command, cancellationToken);
+        var result = await registerUser.ExecuteAsync(command, actor, cancellationToken);
 
         // Sin Location: no hay un endpoint para consultar un usuario por id.
         return result.IsSuccess

@@ -10,7 +10,8 @@ namespace application.Users;
 public interface IUserAccounts
 {
     /// <summary>
-    /// Crea el usuario con el rol indicado. Devuelve <see cref="ErrorType.Conflict"/> si el email ya está registrado y
+    /// Crea el usuario con el rol indicado y lo registra en la bitácora a nombre de <paramref name="actor"/>, todo o
+    /// nada. Devuelve <see cref="ErrorType.Conflict"/> si el email ya está registrado y
     /// <see cref="ErrorType.Validation"/> si la contraseña no cumple la política o Identity rechaza el email.
     /// </summary>
     Task<Result<UserResponse>> CreateAsync(
@@ -18,6 +19,7 @@ public interface IUserAccounts
         string password,
         string? fullName,
         string role,
+        Actor actor,
         CancellationToken cancellationToken);
 
     /// <summary>

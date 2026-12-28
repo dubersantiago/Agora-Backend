@@ -8,6 +8,7 @@ namespace UnitTests.Application;
 public class RegisterUserUseCaseTests
 {
     private readonly FakeUserAccounts _accounts = new();
+    private readonly Actor _actor = new(Guid.NewGuid(), "admin@agora.test");
     private readonly RegisterUserUseCase _useCase;
 
     public RegisterUserUseCaseTests()
@@ -19,7 +20,7 @@ public class RegisterUserUseCaseTests
     public async Task ValidCommand_CreatesUserWithTrimmedDataAndReturnsIt()
     {
         var result = await _useCase.ExecuteAsync(
-            new RegisterUserCommand("  ana@agora.test  ", " Clave#1 ", "  Ana Pérez  "));
+            new RegisterUserCommand("  ana@agora.test  ", " Clave#1 ", "  Ana Pérez  "), _actor);
 
         Assert.True(result.IsSuccess);
         Assert.Equal("ana@agora.test", result.Value.Email);
@@ -34,7 +35,7 @@ public class RegisterUserUseCaseTests
     [InlineData("   ")]
     public async Task BlankFullName_IsSentAsNull(string? fullName)
     {
-        var result = await _useCase.ExecuteAsync(new RegisterUserCommand("ana@agora.test", "Clave#1", fullName));
+        var result = await _useCase.ExecuteAsync(new RegisterUserCommand("ana@agora.test", "Clave#1", fullName), _actor);
 
         Assert.True(result.IsSuccess);
         Assert.Null(result.Value.FullName);
@@ -48,10 +49,11 @@ public class RegisterUserUseCaseTests
     [InlineData(" Admin ", "Admin")]
     public async Task Role_IsSentToAccountsWithCashierAsDefault(string? role, string expected)
     {
-        var result = await _useCase.ExecuteAsync(new RegisterUserCommand("ana@agora.test", "Clave#1", null, role));
+        var result = await _useCase.ExecuteAsync(new RegisterUserCommand("ana@agora.test", "Clave#1", null, role), _actor);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(expected, _accounts.LastCreateRole);
+        Assert.Equal(_actor, _accounts.LastCreateActor);
     }
 
     [Fact]
@@ -59,7 +61,7 @@ public class RegisterUserUseCaseTests
     {
         var command = new RegisterUserCommand("no-es-email", "", new string('a', UserRules.FullNameMaxLength + 1));
 
-        var result = await _useCase.ExecuteAsync(command);
+        var result = await _useCase.ExecuteAsync(command, _actor);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.Validation, result.Error!.Type);
@@ -75,7 +77,7 @@ public class RegisterUserUseCaseTests
     {
         _accounts.CreateError = Error.Conflict("Ya existe un usuario con ese email.");
 
-        var result = await _useCase.ExecuteAsync(new RegisterUserCommand("ana@agora.test", "Clave#1", null));
+        var result = await _useCase.ExecuteAsync(new RegisterUserCommand("ana@agora.test", "Clave#1", null), _actor);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.Conflict, result.Error!.Type);
@@ -89,7 +91,7 @@ public class RegisterUserUseCaseTests
             ["Password"] = ["La contraseña debe tener al menos una mayúscula."],
         });
 
-        var result = await _useCase.ExecuteAsync(new RegisterUserCommand("ana@agora.test", "clave#1", null));
+        var result = await _useCase.ExecuteAsync(new RegisterUserCommand("ana@agora.test", "clave#1", null), _actor);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.Validation, result.Error!.Type);

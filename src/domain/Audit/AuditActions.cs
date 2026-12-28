@@ -8,4 +8,5 @@ public static class AuditActions
     public const string ProductActivated = "PRODUCTO_ACTIVADO";
     public const string ProductDeactivated = "PRODUCTO_DESACTIVADO";
     public const string ProductEdited = "PRODUCTO_EDITADO";
+    public const string UserCreated = "USUARIO_CREADO";
 }

@@ -1,0 +1,181 @@
+# BE-02 — Context: bitácora de solo inserción
+
+## 1. Estado general
+
+- **ID:** BE-02 (numeración de Trello; en `backend.md` del 2026-12-11 esta historia es BE-05)
+- **Modo:** normal (migración y esquema de base de datos)
+- **Estado del contexto:** `IN_PROGRESS`
+- **Spec / brief:** tarjeta de Trello BE-02 (https://trello.com/c/Hgajgk3c) y sus dos tarjetas de Backlog POS
+- **Área:** `src/domain/`, `src/application/`, `src/infrastructure/Persistence/`, `src/infrastructure/Identity/`, `src/api/Controllers/`
+- **Rama de trabajo:** `teat/backend-BE` (mismo commit que `development` al planificar)
+- **Creado:** 2026-12-28
+- **Última actualización:** 2026-12-28
+- **Plan aprobado por el usuario:** sí (2026-12-28, bitácora fila 3)
+- **Tarea activa:** T-01
+- **Autorización de ejecución vigente:** T-01
+- **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
+
+Estados de contexto, tarea y decisión: los de `.claude/skills/sdd-planificacion/templates/context-template.md`.
+
+## 2. Objetivo y alcance
+
+### Objetivo
+Una bitácora única que se escriba en la misma operación que la acción y que la aplicación no permita editar ni borrar.
+
+### Incluye
+- Entidad, tabla y migración de la bitácora; repositorio que solo agrega y consulta.
+- Registro al crear y editar productos (según D-02).
+- Registro al crear usuarios con `register` (según D-01).
+
+### No incluye
+- Endpoint de consulta y exportación (BE-63).
+- Login, login fallido y cierre por inactividad (BE-07 de Trello). El esquema sí los admite (usuario como texto, registro afectado opcional).
+- Las demás acciones de R-AUD-03 (ventas, caja, inventario, configuración): sus módulos no existen.
+- Categorías (no están en R-AUD-03) y borrado de producto.
+- El admin que crea `AdminSeeder` al arrancar: no hay usuario que actúe.
+
+### Restricciones
+- Solución mínima, sin abstracciones no pedidas.
+
+## 3. Fuentes consultadas
+
+- **Brief:** tarjetas de Trello BE-02 (https://trello.com/c/Hgajgk3c), "Modelar la entidad Bitácora…" (https://trello.com/c/naWWHY6u) y "Escribir en la bitácora en la misma transacción…" (https://trello.com/c/LMjaIGs7).
+- **Documentos (fuera del repo, `~/Descargas/docs`, fechados 2026-12-11):** `05-fiscal-reportes.md` (entidad Bitácora, R-AUD-01 a R-AUD-04, R-FIS-13), `00-contexto.md` (Permisos), `Historias Usuario/backend.md` y `README.md`. No verificado si hay una versión posterior: las tarjetas de Trello (2026-12-23) usan otra numeración.
+- **Archivos del proyecto leídos:** `CLAUDE.md`, `_config.md`, `BE-01-context.md`, `AgoraDbContext.cs`, configuraciones de `Product` y `ApplicationUser`, `ProductRepository.cs`, `Product.cs`, `IProductRepository.cs`, casos de uso de crear y editar producto, `ProductsController.cs`, `AuthController.cs`, `UserAccounts.cs`, `Program.cs`, `DependencyInjection.cs` (application e infrastructure), tests de `CreateProductUseCase` y su fake, `.csproj` de infrastructure y UnitTests, `compose.yaml`.
+- **Contratos e interfaces:** ningún endpoint cambia. Forma de la tabla → entidad Bitácora de 05 y D-05.
+
+## 4. Estado actual verificado
+
+> Fuente: lectura de código. Nada se reprodujo en ejecución.
+
+- No existe entidad, tabla ni servicio de auditoría.
+- Crear y editar producto guardan con un solo `IProductRepository.SaveChangesAsync` (`CreateProductUseCase.cs`, `UpdateProductUseCase.cs`). Lo que se agregue antes al mismo `AgoraDbContext` se guarda en la misma transacción de EF.
+- `UserAccounts.CreateAsync` ya abre una transacción explícita para usuario y rol (`src/infrastructure/Identity/UserAccounts.cs`).
+- Los casos de uso no reciben quién hace la acción; el `sub` y `email` del token solo se leen en `/me` (`AuthController.cs`).
+- `PUT /api/products/{id}` cambia datos, precio y estado activo en una sola llamada.
+- `tests/IntegrationTests` solo tiene un test vacío y no referencia ningún proyecto.
+- EF Core 9 con Pomelo 9 sobre `net10.0`. Herramienta `dotnet ef` 10.0.14.
+- No hay `docker` en esta máquina; hay `podman` y `podman-compose`, y el contenedor `agora-mysql` existe (detenido).
+
+## 5. Decisiones
+
+| ID | Decisión | Opciones | Recomendación | Decisión final | Bloquea | Estado | Fecha | Quién |
+|---|---|---|---|---|---|---|---|---|
+| D-01 | Registrar la creación de usuarios (pendiente desde BE-01) | a) sí, en este trabajo · b) otra historia | a) | a) | T-03 | `APPROVED` | 2026-12-28 | Usuario |
+| D-02 | Qué deja registro al crear y editar producto | a) solo lo de R-AUD-03: `PRODUCTO_CREADO`, `PRECIO_CAMBIADO`, `PRODUCTO_ACTIVADO`, `PRODUCTO_DESACTIVADO` (un registro por cada uno) · b) además `PRODUCTO_EDITADO` para nombre, SKU, etc. | a) | b) | T-02 | `APPROVED` | 2026-12-28 | Usuario |
+| D-03 | Cómo probar la atomicidad | a) SQLite en memoria en `IntegrationTests` (paquete nuevo) · b) MySQL local | a) | a) | T-01, T-02, T-03 | `APPROVED` | 2026-12-28 | Usuario |
+| D-04 | Nivel de la inmutabilidad | a) solo aplicación · b) además triggers en MySQL | a) | a) | T-01 | `APPROVED` | 2026-12-28 | Usuario |
+| D-05 | Campos de la tabla | a) sin Caja/turno; Motivo y Autorizado por opcionales; fecha en UTC · b) todos los de 05 ya · c) solo lo que se usa hoy | a) | a) | T-01 | `APPROVED` | 2026-12-28 | Usuario |
+
+## 6. Plan de tareas
+
+Notas técnicas comunes: entidad `AuditEntry` en `domain/Audit/`, tabla `AuditEntries`; usuario como id opcional más email copiado, sin FK; registro afectado como tipo e id opcionales; antes y después como JSON con solo los campos que cambian.
+
+### T-01 — Entidad, tabla y repositorio de solo inserción
+- **Estado:** `READY_FOR_REVIEW`
+- **Objetivo:** tener dónde escribir la bitácora, sin forma de editarla ni borrarla.
+- **Alcance:** entidad, configuración EF, `IAuditRepository` (`Add` y consulta por registro afectado), implementación, registro en DI, guarda en `AgoraDbContext` que rechaza guardar entradas modificadas o borradas, migración aplicada en la base local, tests.
+- **Archivos previstos:** `src/domain/Audit/{AuditEntry,IAuditRepository}.cs` (nuevos), `src/infrastructure/Persistence/{AgoraDbContext.cs,Configurations/AuditEntryConfiguration.cs,Repositories/AuditRepository.cs,Migrations/*}`, `src/infrastructure/DependencyInjection.cs`, `tests/IntegrationTests/`
+- **Dependencias:** ninguna
+- **Decisiones requeridas:** D-03, D-04, D-05
+- **Criterios de aceptación:**
+  - [x] La migración crea solo `AuditEntries` y se aplica en la base local.
+  - [x] El repositorio no expone editar ni borrar.
+  - [x] Guardar una entrada modificada o borrada desde el `DbContext` falla.
+  - [x] Una entrada agregada se puede consultar.
+- **Verificaciones requeridas:**
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes`
+  - [x] `dotnet test Agora.slnx`
+  - [x] Revisar el SQL de la migración y aplicarla (`podman-compose up -d`, `dotnet ef database update`).
+  - [x] Revisor genérico de `sdd-verificacion`.
+- **Resultado:**
+  - **Hecho:** entidad `AuditEntry`, tabla `AuditEntries` (índice por registro afectado), repositorio con `Add` y consulta por registro, guarda en `AgoraDbContext` contra editar o borrar, migración aplicada en la base local.
+  - **Archivos:** creados `src/domain/Audit/{AuditEntry,IAuditRepository}.cs`, `Persistence/Configurations/AuditEntryConfiguration.cs`, `Persistence/Repositories/AuditRepository.cs`, `Persistence/Migrations/20261228154650_AddAuditEntries{,.Designer}.cs`, `tests/IntegrationTests/Audit/AuditRepositoryTests.cs` · modificados `AgoraDbContext.cs`, `AgoraDbContextModelSnapshot.cs`, `infrastructure/DependencyInjection.cs`, `IntegrationTests.csproj`
+  - **Verificaciones:**
+    - `dotnet build Agora.slnx` → `PASS` con 0 errores y advertencias `NU1903` (ver abajo)
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (exit 0)
+    - `dotnet test Agora.slnx` → `PASS` (UnitTests 188/188, IntegrationTests 4/4)
+    - Migración: `Up` solo crea `AuditEntries` y su índice; `dotnet ef database update` en `agora-mysql` → `PASS`, tabla comprobada con `show create table`
+    - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos críticos
+  - **Limitaciones / desvíos:**
+    - `NU1903` (severidad alta) en `Microsoft.Bcl.Cryptography` 10.0.2, transitiva de `IdentityModel` 8.23.0: ya afecta `api` e `infrastructure`; `IntegrationTests` la hereda al referenciar `infrastructure`. No corregida.
+    - `ExecuteUpdate`/`ExecuteDelete` y SQL directo no pasan por la guarda (hoy no hay ninguno en `src`; D-04 a).
+    - Desvíos menores: índice `(EntityType, EntityId)`; `IntegrationTests` referencia también `domain`.
+  - **Commit:** pendiente
+
+### T-02 — Crear y editar producto escriben en la bitácora
+- **Estado:** `PENDING`
+- **Objetivo:** R-AUD-01 en productos.
+- **Alcance:** pasar quién actúa (id y email del token) del controller al caso de uso; agregar las entradas antes del `SaveChangesAsync` existente; tests de atomicidad en ambos sentidos.
+- **Archivos previstos:** `src/api/Controllers/{ApiControllerBase,ProductsController}.cs`, `src/application/Products/UseCases/{CreateProductUseCase,UpdateProductUseCase}.cs`, un tipo para el actor en `src/application/Common/`, tests y fake en `tests/UnitTests/Application/`, `tests/IntegrationTests/`
+- **Dependencias:** T-01
+- **Decisiones requeridas:** D-02, D-03
+- **Criterios de aceptación:**
+  - [ ] Crear y editar dejan las entradas de D-02 con usuario, fecha, producto, antes y después.
+  - [ ] Cambiar precio o estado deja su entrada propia; los demás campos cambiados van en una sola `PRODUCTO_EDITADO`.
+  - [ ] Editar sin cambiar nada no deja entrada.
+  - [ ] Si la acción falla, no queda entrada.
+  - [ ] Si la entrada no se puede guardar, el producto no se crea ni cambia.
+  - [ ] Las respuestas de la API no cambian.
+- **Verificaciones requeridas:**
+  - [ ] Tests de productos antes de modificar (regresión).
+  - [ ] `dotnet build Agora.slnx`
+  - [ ] `dotnet format Agora.slnx --verify-no-changes`
+  - [ ] `dotnet test Agora.slnx`
+  - [ ] Prueba manual: crear, cambiar precio, desactivar; mirar la tabla.
+  - [ ] Revisor genérico de `sdd-verificacion`.
+
+### T-03 — Crear usuarios escribe en la bitácora
+- **Estado:** `PENDING` (D-01 a)
+- **Objetivo:** cubrir "crear usuarios" de R-AUD-03.
+- **Alcance:** pasar quién actúa hasta `IUserAccounts.CreateAsync`; agregar `USUARIO_CREADO` (email y rol, sin clave) dentro de la transacción existente.
+- **Archivos previstos:** `src/api/Controllers/AuthController.cs`, `src/application/Users/{IUserAccounts.cs,UseCases/RegisterUserUseCase.cs}`, `src/infrastructure/Identity/UserAccounts.cs`, `tests/UnitTests/Application/{FakeUserAccounts,RegisterUserUseCaseTests}.cs`, `tests/IntegrationTests/`
+- **Dependencias:** T-01, T-02
+- **Decisiones requeridas:** D-01, D-03
+- **Criterios de aceptación:**
+  - [ ] `register` correcto deja una entrada con el admin como usuario, sin la clave.
+  - [ ] Email repetido o datos inválidos no dejan entrada.
+  - [ ] Si la entrada no se puede guardar, el usuario no se crea.
+- **Verificaciones requeridas:**
+  - [ ] `dotnet build Agora.slnx`
+  - [ ] `dotnet format Agora.slnx --verify-no-changes`
+  - [ ] `dotnet test Agora.slnx`
+  - [ ] Prueba manual: `register` y mirar la tabla.
+  - [ ] Revisor genérico de `sdd-verificacion`.
+
+## 7. Impacto y riesgos
+
+- **Tipo de cambio:** aditivo (tabla nueva; ningún endpoint cambia).
+- **Archivos que NO cambian:** tablas y configuraciones existentes, `Program.cs`, categorías.
+- **Tests que pueden fallar:** crear y editar producto (parámetro nuevo), registro de usuarios.
+- **Riesgos:**
+  - Con D-04 a), quien tenga acceso directo a MySQL puede alterar la bitácora.
+  - Con D-03 a), los tests no cubren diferencias propias de MySQL.
+  - Aplicar la migración en otro entorno requiere autorización aparte.
+- **Observaciones fuera de alcance:**
+  - `DELETE /api/products/{id}` borra productos sin dejar registro; los docs piden no borrar (R-CAT-17).
+  - Los docs locales y Trello numeran las historias distinto.
+
+## 8. Bitácora
+
+| # | Fecha | Tarea | Evento | Detalle | Archivos / comandos | Verificación | Quién | Commit |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2026-12-28 | — | `PLANNING` | Contexto creado a partir de las tarjetas de Trello y `~/Descargas/docs` | `docs/contexts/BE-02-context.md` | Leído lo de §3; sin ejecución | Agente | — |
+| 2 | 2026-12-28 | — | `DECISION` | Usuario: "para D-02 hagamos b) de resto hagamos como recomiendas" → D-01 a), D-02 b), D-03 a), D-04 a), D-05 a). Criterios de T-02 ajustados | `docs/contexts/BE-02-context.md` | — | Usuario | — |
+| 3 | 2026-12-28 | — | `PLAN_APPROVED` | Usuario: "apruebo el plan, empieza T-01" | — | — | Usuario | — |
+| 4 | 2026-12-28 | T-01 | `TASK_AUTHORIZED` | Mismo mensaje; comprobaciones previas OK | — | — | Usuario | — |
+| 5 | 2026-12-28 | T-01 | `IMPLEMENTATION` | Entidad, configuración, repositorio, guarda, migración y tests | ver Resultado T-01 | — | Agente | — |
+| 6 | 2026-12-28 | T-01 | `SCOPE_CHANGE` | Menor: índice por registro afectado; referencia a `domain` en `IntegrationTests` | — | — | Agente | — |
+| 7 | 2026-12-28 | T-01 | `VERIFICATION` | build, format, test (188/188 + 4/4), migración aplicada en local, revisión en sesión principal | ver Resultado T-01 | `PASS`; advertencia `NU1903` previa | Agente | — |
+| 8 | 2026-12-28 | T-01 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
+
+## 9. Cierre
+
+- [ ] Todas las tareas están `APPROVED` o `DESCOPED` por decisión del usuario.
+- [ ] No hay `CHANGES_REQUESTED` ni decisiones `PENDING`.
+- [ ] Verificación global ejecutada: `dotnet build Agora.slnx && dotnet test Agora.slnx`
+- [ ] Las excepciones aceptadas están registradas como `EXCEPTION_ACCEPTED` en la bitácora.
+- [ ] La bitácora está al día.
+
+**Excepciones aceptadas:** ninguna

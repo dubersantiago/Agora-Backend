@@ -1,4 +1,5 @@
 using application.Users;
+using domain.Audit;
 using domain.Categories;
 using domain.Products;
 using infrastructure.Identity;
@@ -26,6 +27,7 @@ public static class DependencyInjection
 
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IAuditRepository, AuditRepository>();
 
         // Identity sin cookies ni UI: la API autentica con JWT (USR-001). Política de contraseña por defecto,
         // email único y sin bloqueo por intentos fallidos (D-03).

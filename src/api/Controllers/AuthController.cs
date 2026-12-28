@@ -14,10 +14,13 @@ namespace api.Controllers;
 [Route("api/auth")]
 public sealed class AuthController(RegisterUserUseCase registerUser, LoginUseCase login) : ApiControllerBase
 {
-    /// <summary>Registra un usuario. Es público (D-02).</summary>
+    /// <summary>Registra un usuario. Solo el admin (BE-01).</summary>
     [HttpPost("register")]
+    [Authorize(Roles = AppRoles.Admin)]
     [ProducesResponseType<UserResponse>(StatusCodes.Status201Created, "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     public async Task<ActionResult<UserResponse>> Register(
         RegisterRequest request,

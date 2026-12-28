@@ -53,7 +53,7 @@ public sealed class AdminSeeder(
         {
             if (!await userManager.CheckPasswordAsync(user, password))
             {
-                // El registro es público: alguien pudo registrar ese email antes. Su contraseña no se cambia.
+                // El email ya tenía cuenta (creada por un admin, o cuando el registro era público). Su contraseña no se cambia.
                 logger.LogWarning(
                     "{Email} ya existía con otra contraseña: recibe el rol Admin pero se entra con su contraseña "
                     + "actual, no con ADMIN_PASSWORD. Si no reconoces esa cuenta, cambia ADMIN_EMAIL.",

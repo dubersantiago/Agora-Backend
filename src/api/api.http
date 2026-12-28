@@ -265,10 +265,12 @@ GET {{api_HostAddress}}/health
 
 ###
 
-### Auth — flujo completo (ejecutar en orden)
+### Auth — flujo completo (ejecutar en orden, después del login del admin de la sección de categorías)
+# register exige el token del admin (@adminToken): sin token 401, sin el rol Admin 403.
 
 # Registro (201). Política de contraseña: ≥6 caracteres, mayúscula, minúscula, dígito y símbolo.
 POST {{api_HostAddress}}/api/auth/register
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 Accept: application/json
 
@@ -282,6 +284,7 @@ Accept: application/json
 
 # Email ya registrado, sin distinguir mayúsculas (409)
 POST {{api_HostAddress}}/api/auth/register
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 Accept: application/json
 
@@ -294,12 +297,25 @@ Accept: application/json
 
 # Datos inválidos (400 con errores por campo)
 POST {{api_HostAddress}}/api/auth/register
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 Accept: application/json
 
 {
   "email": "no-es-un-email",
   "password": "corta"
+}
+
+###
+
+# Registro sin token (401)
+POST {{api_HostAddress}}/api/auth/register
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "sin-token@agora.test",
+  "password": "Clave#123"
 }
 
 ###

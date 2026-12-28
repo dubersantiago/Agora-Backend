@@ -1,13 +1,25 @@
+using System.Security.Claims;
 using System.Text.Json;
 using application.Common;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace api.Controllers;
 
 /// <summary>Base de los controllers: traduce el <see cref="Error"/> de un caso de uso a ProblemDetails (CAT-001 D-06).</summary>
 public abstract class ApiControllerBase : ControllerBase
 {
+    /// <summary>
+    /// Usuario del token, para la bitácora. Nulo si faltan <c>sub</c> o <c>email</c>: un token así no lo emite
+    /// esta API.
+    /// </summary>
+    protected Actor? CurrentActor() =>
+        Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var id)
+        && User.FindFirstValue(JwtRegisteredClaimNames.Email) is { Length: > 0 } email
+            ? new Actor(id, email)
+            : null;
+
     protected ActionResult ToProblem(Error error) => error.Type switch
     {
         // Vía ModelState para que ProblemDetailsFactory complete type y traceId, igual que los 400 de MVC.

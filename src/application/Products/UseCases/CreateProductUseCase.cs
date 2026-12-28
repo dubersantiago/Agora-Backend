@@ -1,6 +1,7 @@
 using application.Common;
 using application.Products.Commands;
 using application.Products.Dtos;
+using domain.Audit;
 using domain.Categories;
 using domain.Products;
 using FluentValidation;
@@ -10,10 +11,12 @@ namespace application.Products.UseCases;
 public sealed class CreateProductUseCase(
     IProductRepository repository,
     ICategoryRepository categories,
+    IAuditRepository audit,
     IValidator<CreateProductCommand> validator)
 {
     public async Task<Result<ProductResponse>> ExecuteAsync(
         CreateProductCommand command,
+        Actor actor,
         CancellationToken cancellationToken = default)
     {
         var validation = await validator.ValidateAsync(command, cancellationToken);
@@ -44,6 +47,7 @@ public sealed class CreateProductUseCase(
             command.Barcode,
             categoryId);
         repository.Add(product);
+        ProductAudit.Created(audit, actor, ProductResponse.FromEntity(product));
 
         try
         {

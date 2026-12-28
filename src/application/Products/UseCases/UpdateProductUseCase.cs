@@ -1,6 +1,7 @@
 using application.Common;
 using application.Products.Commands;
 using application.Products.Dtos;
+using domain.Audit;
 using domain.Categories;
 using domain.Products;
 using FluentValidation;
@@ -10,10 +11,12 @@ namespace application.Products.UseCases;
 public sealed class UpdateProductUseCase(
     IProductRepository repository,
     ICategoryRepository categories,
+    IAuditRepository audit,
     IValidator<UpdateProductCommand> validator)
 {
     public async Task<Result<ProductResponse>> ExecuteAsync(
         UpdateProductCommand command,
+        Actor actor,
         CancellationToken cancellationToken = default)
     {
         var validation = await validator.ValidateAsync(command, cancellationToken);
@@ -48,6 +51,8 @@ public sealed class UpdateProductUseCase(
             return ProductErrors.DuplicateSku();
         }
 
+        var previous = ProductResponse.FromEntity(product);
+
         product.Update(
             command.Name,
             command.Sku,
@@ -64,6 +69,8 @@ public sealed class UpdateProductUseCase(
         {
             product.Deactivate();
         }
+
+        ProductAudit.Updated(audit, actor, previous, ProductResponse.FromEntity(product));
 
         try
         {

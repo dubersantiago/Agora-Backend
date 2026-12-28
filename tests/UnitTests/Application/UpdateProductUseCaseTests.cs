@@ -2,6 +2,7 @@ using application.Common;
 using application.Products.Commands;
 using application.Products.UseCases;
 using application.Products.Validators;
+using domain.Audit;
 using domain.Categories;
 using domain.Products;
 
@@ -11,6 +12,8 @@ public class UpdateProductUseCaseTests
 {
     private readonly FakeProductRepository _products = new();
     private readonly FakeCategoryRepository _categories = new();
+    private readonly FakeAuditRepository _audit = new();
+    private readonly Actor _actor = new(Guid.NewGuid(), "admin@agora.test");
     private readonly Category _category = Category.Create("Papelería", null);
     private readonly Category _otherCategory = Category.Create("Oficina", null);
     private readonly UpdateProductUseCase _useCase;
@@ -18,7 +21,7 @@ public class UpdateProductUseCaseTests
     public UpdateProductUseCaseTests()
     {
         _categories.Seed(_category, _otherCategory);
-        _useCase = new UpdateProductUseCase(_products, _categories, new UpdateProductCommandValidator());
+        _useCase = new UpdateProductUseCase(_products, _categories, _audit, new UpdateProductCommandValidator());
     }
 
     private Product SeedProduct(string sku = "CUA-001")
@@ -41,7 +44,7 @@ public class UpdateProductUseCaseTests
     {
         var product = SeedProduct();
 
-        var result = await _useCase.ExecuteAsync(Command(product.Id, _otherCategory.Id, isActive: false));
+        var result = await _useCase.ExecuteAsync(Command(product.Id, _otherCategory.Id, isActive: false), _actor);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(product.Id, result.Value.Id);
@@ -63,7 +66,7 @@ public class UpdateProductUseCaseTests
         var product = SeedProduct();
         product.Deactivate();
 
-        var result = await _useCase.ExecuteAsync(Command(product.Id, _category.Id, isActive: true));
+        var result = await _useCase.ExecuteAsync(Command(product.Id, _category.Id, isActive: true), _actor);
 
         Assert.True(result.IsSuccess);
         Assert.True(result.Value.IsActive);
@@ -73,7 +76,7 @@ public class UpdateProductUseCaseTests
     public async Task InvalidCommand_ReturnsValidationErrorsWithoutTouchingRepositories()
     {
         var result = await _useCase.ExecuteAsync(
-            new UpdateProductCommand(Guid.NewGuid(), " ", "", null, null, null, null, null));
+            new UpdateProductCommand(Guid.NewGuid(), " ", "", null, null, null, null, null), _actor);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.Validation, result.Error!.Type);
@@ -87,7 +90,7 @@ public class UpdateProductUseCaseTests
     {
         var id = Guid.NewGuid();
 
-        var result = await _useCase.ExecuteAsync(Command(id, _category.Id));
+        var result = await _useCase.ExecuteAsync(Command(id, _category.Id), _actor);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.NotFound, result.Error!.Type);
@@ -100,7 +103,7 @@ public class UpdateProductUseCaseTests
     {
         var product = SeedProduct();
 
-        var result = await _useCase.ExecuteAsync(Command(product.Id, Guid.NewGuid()));
+        var result = await _useCase.ExecuteAsync(Command(product.Id, Guid.NewGuid()), _actor);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.Validation, result.Error!.Type);
@@ -118,7 +121,7 @@ public class UpdateProductUseCaseTests
         var product = SeedProduct();
         _otherCategory.Deactivate();
 
-        var result = await _useCase.ExecuteAsync(Command(product.Id, _otherCategory.Id));
+        var result = await _useCase.ExecuteAsync(Command(product.Id, _otherCategory.Id), _actor);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.Validation, result.Error!.Type);
@@ -136,7 +139,7 @@ public class UpdateProductUseCaseTests
         var product = SeedProduct();
         _category.Deactivate();
 
-        var result = await _useCase.ExecuteAsync(Command(product.Id, _category.Id));
+        var result = await _useCase.ExecuteAsync(Command(product.Id, _category.Id), _actor);
 
         Assert.True(result.IsSuccess);
         Assert.Equal("Libreta", result.Value.Name);
@@ -149,7 +152,7 @@ public class UpdateProductUseCaseTests
         var product = SeedProduct();
         _products.Seed(Product.Create("Otro", "LIB-002", 1m, null, null, _category.Id));
 
-        var result = await _useCase.ExecuteAsync(Command(product.Id, _category.Id, sku: "lib-002"));
+        var result = await _useCase.ExecuteAsync(Command(product.Id, _category.Id, sku: "lib-002"), _actor);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.Conflict, result.Error!.Type);
@@ -162,10 +165,81 @@ public class UpdateProductUseCaseTests
     {
         var product = SeedProduct();
 
-        var result = await _useCase.ExecuteAsync(Command(product.Id, _category.Id, sku: "cua-001"));
+        var result = await _useCase.ExecuteAsync(Command(product.Id, _category.Id, sku: "cua-001"), _actor);
 
         Assert.True(result.IsSuccess);
         Assert.Equal("cua-001", result.Value.Sku);
+    }
+
+    private UpdateProductCommand Unchanged(Product product) =>
+        new(product.Id, product.Name, product.Sku, product.Price, product.Description, product.Barcode,
+            product.CategoryId, product.IsActive);
+
+    [Fact]
+    public async Task PriceChange_AuditsOnlyThePrice()
+    {
+        var product = SeedProduct();
+
+        await _useCase.ExecuteAsync(Unchanged(product) with { Price = 20m }, _actor);
+
+        var entry = Assert.Single(_audit.Entries);
+        Assert.Equal(AuditActions.PriceChanged, entry.Action);
+        Assert.Equal(_actor.Email, entry.UserName);
+        Assert.Equal(product.Id.ToString(), entry.EntityId);
+        Assert.Equal("{\"price\":12.50}", entry.Before);
+        Assert.Equal("{\"price\":20}", entry.After);
+    }
+
+    [Theory]
+    [InlineData(false, AuditActions.ProductDeactivated)]
+    [InlineData(true, AuditActions.ProductActivated)]
+    public async Task StatusChange_AuditsTheNewStatus(bool isActive, string action)
+    {
+        var product = SeedProduct();
+        if (isActive)
+        {
+            product.Deactivate();
+        }
+
+        await _useCase.ExecuteAsync(Unchanged(product) with { IsActive = isActive }, _actor);
+
+        Assert.Equal(action, Assert.Single(_audit.Entries).Action);
+    }
+
+    [Fact]
+    public async Task OtherFields_GoInOneEntryWithOnlyWhatChanged()
+    {
+        var product = SeedProduct();
+
+        await _useCase.ExecuteAsync(Unchanged(product) with { Name = "Libreta", Description = null }, _actor);
+
+        var entry = Assert.Single(_audit.Entries);
+        Assert.Equal(AuditActions.ProductEdited, entry.Action);
+        Assert.Equal("{\"name\":\"Cuaderno\",\"description\":\"Antes\"}", entry.Before);
+        Assert.Equal("{\"name\":\"Libreta\",\"description\":null}", entry.After);
+    }
+
+    [Fact]
+    public async Task PriceStatusAndData_AuditThreeEntries()
+    {
+        var product = SeedProduct();
+
+        await _useCase.ExecuteAsync(Command(product.Id, _category.Id, isActive: false), _actor);
+
+        Assert.Equal(
+            [AuditActions.PriceChanged, AuditActions.ProductDeactivated, AuditActions.ProductEdited],
+            _audit.Entries.Select(entry => entry.Action));
+    }
+
+    [Fact]
+    public async Task NoChanges_DoesNotAudit()
+    {
+        var product = SeedProduct();
+
+        var result = await _useCase.ExecuteAsync(Unchanged(product), _actor);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(_audit.Entries);
     }
 
     [Fact]
@@ -174,7 +248,7 @@ public class UpdateProductUseCaseTests
         var product = SeedProduct();
         _products.ThrowConflictOnSave = true;
 
-        var result = await _useCase.ExecuteAsync(Command(product.Id, _category.Id));
+        var result = await _useCase.ExecuteAsync(Command(product.Id, _category.Id), _actor);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.Conflict, result.Error!.Type);
@@ -186,7 +260,7 @@ public class UpdateProductUseCaseTests
         var product = SeedProduct();
         _products.ThrowNotFoundOnSave = true;
 
-        var result = await _useCase.ExecuteAsync(Command(product.Id, _category.Id));
+        var result = await _useCase.ExecuteAsync(Command(product.Id, _category.Id), _actor);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.NotFound, result.Error!.Type);

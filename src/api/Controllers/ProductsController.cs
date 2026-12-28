@@ -49,6 +49,11 @@ public sealed class ProductsController(
         CreateProductRequest request,
         CancellationToken cancellationToken)
     {
+        if (CurrentActor() is not { } actor)
+        {
+            return Unauthorized();
+        }
+
         var command = new CreateProductCommand(
             request.Name ?? string.Empty,
             request.Sku ?? string.Empty,
@@ -56,7 +61,7 @@ public sealed class ProductsController(
             request.Description,
             request.Barcode,
             request.CategoryId);
-        var result = await createProduct.ExecuteAsync(command, cancellationToken);
+        var result = await createProduct.ExecuteAsync(command, actor, cancellationToken);
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetById), new { id = result.Value.Id }, result.Value)
@@ -76,6 +81,11 @@ public sealed class ProductsController(
         UpdateProductRequest request,
         CancellationToken cancellationToken)
     {
+        if (CurrentActor() is not { } actor)
+        {
+            return Unauthorized();
+        }
+
         var command = new UpdateProductCommand(
             id,
             request.Name ?? string.Empty,
@@ -85,7 +95,7 @@ public sealed class ProductsController(
             request.Barcode,
             request.CategoryId,
             request.IsActive);
-        var result = await updateProduct.ExecuteAsync(command, cancellationToken);
+        var result = await updateProduct.ExecuteAsync(command, actor, cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error!);
     }

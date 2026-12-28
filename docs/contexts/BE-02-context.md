@@ -11,8 +11,8 @@
 - **Creado:** 2026-12-28
 - **Última actualización:** 2026-12-28
 - **Plan aprobado por el usuario:** sí (2026-12-28, bitácora fila 3)
-- **Tarea activa:** T-01
-- **Autorización de ejecución vigente:** T-01
+- **Tarea activa:** T-02
+- **Autorización de ejecución vigente:** T-02
 - **Método de trabajo:** una tarea a la vez. Al terminar cada tarea se actualiza este contexto, se presenta el resultado y se detiene el trabajo. Aprobar una tarea no autoriza la siguiente. Los commits los hace el usuario.
 
 Estados de contexto, tarea y decisión: los de `.claude/skills/sdd-planificacion/templates/context-template.md`.
@@ -72,7 +72,7 @@ Una bitácora única que se escriba en la misma operación que la acción y que 
 Notas técnicas comunes: entidad `AuditEntry` en `domain/Audit/`, tabla `AuditEntries`; usuario como id opcional más email copiado, sin FK; registro afectado como tipo e id opcionales; antes y después como JSON con solo los campos que cambian.
 
 ### T-01 — Entidad, tabla y repositorio de solo inserción
-- **Estado:** `READY_FOR_REVIEW`
+- **Estado:** `APPROVED` (2026-12-28, bitácora fila 9)
 - **Objetivo:** tener dónde escribir la bitácora, sin forma de editarla ni borrarla.
 - **Alcance:** entidad, configuración EF, `IAuditRepository` (`Add` y consulta por registro afectado), implementación, registro en DI, guarda en `AgoraDbContext` que rechaza guardar entradas modificadas o borradas, migración aplicada en la base local, tests.
 - **Archivos previstos:** `src/domain/Audit/{AuditEntry,IAuditRepository}.cs` (nuevos), `src/infrastructure/Persistence/{AgoraDbContext.cs,Configurations/AuditEntryConfiguration.cs,Repositories/AuditRepository.cs,Migrations/*}`, `src/infrastructure/DependencyInjection.cs`, `tests/IntegrationTests/`
@@ -102,29 +102,42 @@ Notas técnicas comunes: entidad `AuditEntry` en `domain/Audit/`, tabla `AuditEn
     - `NU1903` (severidad alta) en `Microsoft.Bcl.Cryptography` 10.0.2, transitiva de `IdentityModel` 8.23.0: ya afecta `api` e `infrastructure`; `IntegrationTests` la hereda al referenciar `infrastructure`. No corregida.
     - `ExecuteUpdate`/`ExecuteDelete` y SQL directo no pasan por la guarda (hoy no hay ninguno en `src`; D-04 a).
     - Desvíos menores: índice `(EntityType, EntityId)`; `IntegrationTests` referencia también `domain`.
-  - **Commit:** pendiente
+  - **Commit:** `e4c72ec`
 
 ### T-02 — Crear y editar producto escriben en la bitácora
-- **Estado:** `PENDING`
+- **Estado:** `READY_FOR_REVIEW`
 - **Objetivo:** R-AUD-01 en productos.
 - **Alcance:** pasar quién actúa (id y email del token) del controller al caso de uso; agregar las entradas antes del `SaveChangesAsync` existente; tests de atomicidad en ambos sentidos.
 - **Archivos previstos:** `src/api/Controllers/{ApiControllerBase,ProductsController}.cs`, `src/application/Products/UseCases/{CreateProductUseCase,UpdateProductUseCase}.cs`, un tipo para el actor en `src/application/Common/`, tests y fake en `tests/UnitTests/Application/`, `tests/IntegrationTests/`
 - **Dependencias:** T-01
 - **Decisiones requeridas:** D-02, D-03
 - **Criterios de aceptación:**
-  - [ ] Crear y editar dejan las entradas de D-02 con usuario, fecha, producto, antes y después.
-  - [ ] Cambiar precio o estado deja su entrada propia; los demás campos cambiados van en una sola `PRODUCTO_EDITADO`.
-  - [ ] Editar sin cambiar nada no deja entrada.
-  - [ ] Si la acción falla, no queda entrada.
-  - [ ] Si la entrada no se puede guardar, el producto no se crea ni cambia.
-  - [ ] Las respuestas de la API no cambian.
+  - [x] Crear y editar dejan las entradas de D-02 con usuario, fecha, producto, antes y después.
+  - [x] Cambiar precio o estado deja su entrada propia; los demás campos cambiados van en una sola `PRODUCTO_EDITADO`.
+  - [x] Editar sin cambiar nada no deja entrada.
+  - [x] Si la acción falla, no queda entrada.
+  - [x] Si la entrada no se puede guardar, el producto no se crea ni cambia.
+  - [x] Las respuestas de la API no cambian.
 - **Verificaciones requeridas:**
-  - [ ] Tests de productos antes de modificar (regresión).
-  - [ ] `dotnet build Agora.slnx`
-  - [ ] `dotnet format Agora.slnx --verify-no-changes`
-  - [ ] `dotnet test Agora.slnx`
-  - [ ] Prueba manual: crear, cambiar precio, desactivar; mirar la tabla.
-  - [ ] Revisor genérico de `sdd-verificacion`.
+  - [x] Tests de productos antes de modificar (regresión).
+  - [x] `dotnet build Agora.slnx`
+  - [x] `dotnet format Agora.slnx --verify-no-changes`
+  - [x] `dotnet test Agora.slnx`
+  - [x] Prueba manual: crear, cambiar precio, desactivar; mirar la tabla.
+  - [x] Revisor genérico de `sdd-verificacion`.
+- **Resultado:**
+  - **Hecho:** crear y editar producto agregan sus entradas antes del guardado; el usuario sale del token.
+  - **Archivos:** creados `domain/Audit/AuditActions.cs`, `application/Common/Actor.cs`, `application/Products/UseCases/ProductAudit.cs`, `tests/UnitTests/Application/FakeAuditRepository.cs`, `tests/IntegrationTests/Audit/ProductAuditAtomicityTests.cs` · modificados `ApiControllerBase.cs`, `ProductsController.cs`, `CreateProductUseCase.cs`, `UpdateProductUseCase.cs`, `CreateProductUseCaseTests.cs`, `UpdateProductUseCaseTests.cs`
+  - **Verificaciones:**
+    - Regresión antes de cambiar: `dotnet test Agora.slnx` → `PASS` (188/188 + 4/4)
+    - `dotnet build Agora.slnx` → `PASS` (0 errores; solo advertencias `NU1903` previas)
+    - `dotnet format Agora.slnx --verify-no-changes` → `PASS` (exit 0)
+    - `dotnet test Agora.slnx` → `PASS` (UnitTests 196/196, IntegrationTests 9/9)
+    - API y `agora-mysql` locales: crear 201; precio, desactivar, sin cambios y nombre 200; SKU repetido 409. Cuatro entradas esperadas en `AuditEntries`, ninguna por "sin cambios" ni por el 409 → `PASS`
+    - Fallo de la entrada contra MySQL → `NOT_RUN` (cubierto con SQLite, D-03 a)
+    - Revisión genérica en la sesión principal, sin subagente → `PASS`, sin hallazgos
+  - **Limitaciones / desvíos:** el registro afectado se guarda por Id del producto, no por SKU (el SKU puede cambiar). La prueba dejó en la base local la categoría `BE-02 prueba`, el producto `BE02-001` y cuatro entradas.
+  - **Commit:** pendiente
 
 ### T-03 — Crear usuarios escribe en la bitácora
 - **Estado:** `PENDING` (D-01 a)
@@ -169,6 +182,12 @@ Notas técnicas comunes: entidad `AuditEntry` en `domain/Audit/`, tabla `AuditEn
 | 6 | 2026-12-28 | T-01 | `SCOPE_CHANGE` | Menor: índice por registro afectado; referencia a `domain` en `IntegrationTests` | — | — | Agente | — |
 | 7 | 2026-12-28 | T-01 | `VERIFICATION` | build, format, test (188/188 + 4/4), migración aplicada en local, revisión en sesión principal | ver Resultado T-01 | `PASS`; advertencia `NU1903` previa | Agente | — |
 | 8 | 2026-12-28 | T-01 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
+| 9 | 2026-12-28 | T-01 | `TASK_APPROVED` | Usuario: "apruebo T-01, ya hice commit, vamos con T-02" | — | — | Usuario | — |
+| 10 | 2026-12-28 | T-01 | `COMMIT` | "feat: agrega bitácora de auditoría con solo inserción y pruebas correspondientes" (12 archivos, los de T-01 y el contexto) | `git show --stat` | — | Agente | `e4c72ec` |
+| 11 | 2026-12-28 | T-02 | `TASK_AUTHORIZED` | Mismo mensaje; comprobaciones previas OK | — | — | Usuario | — |
+| 12 | 2026-12-28 | T-02 | `IMPLEMENTATION` | Bitácora en crear y editar producto | ver Resultado T-02 | — | Agente | — |
+| 13 | 2026-12-28 | T-02 | `VERIFICATION` | regresión, build, format, test (196/196 + 9/9), prueba local, revisión en sesión principal | ver Resultado T-02 | `PASS`; `NOT_RUN`: fallo de la entrada en MySQL | Agente | — |
+| 14 | 2026-12-28 | T-02 | `READY_FOR_REVIEW` | Entregada al usuario | — | — | Agente | — |
 
 ## 9. Cierre
 

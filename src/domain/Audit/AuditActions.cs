@@ -1,0 +1,11 @@
+namespace domain.Audit;
+
+/// <summary>Códigos de acción de la bitácora (R-AUD-03, BE-02 D-02).</summary>
+public static class AuditActions
+{
+    public const string ProductCreated = "PRODUCTO_CREADO";
+    public const string PriceChanged = "PRECIO_CAMBIADO";
+    public const string ProductActivated = "PRODUCTO_ACTIVADO";
+    public const string ProductDeactivated = "PRODUCTO_DESACTIVADO";
+    public const string ProductEdited = "PRODUCTO_EDITADO";
+}

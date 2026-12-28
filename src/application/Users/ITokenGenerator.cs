@@ -6,5 +6,6 @@ namespace application.Users;
 public interface ITokenGenerator
 {
     /// <summary>Genera el token; <paramref name="roles"/> viajan en el claim <c>role</c> (uno por rol).</summary>
-    LoginResponse Generate(UserResponse user, IReadOnlyList<string> roles);
+    /// <remarks><paramref name="securityStamp"/> permite invalidar el token antes de que venza.</remarks>
+    LoginResponse Generate(UserResponse user, IReadOnlyList<string> roles, string securityStamp);
 }

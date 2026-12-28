@@ -12,10 +12,13 @@ internal sealed class FakeTokenGenerator : ITokenGenerator
 
     public IReadOnlyList<string>? LastRoles { get; private set; }
 
-    public LoginResponse Generate(UserResponse user, IReadOnlyList<string> roles)
+    public string? LastSecurityStamp { get; private set; }
+
+    public LoginResponse Generate(UserResponse user, IReadOnlyList<string> roles, string securityStamp)
     {
         LastUser = user;
         LastRoles = roles;
+        LastSecurityStamp = securityStamp;
         return new LoginResponse($"token-{user.Id}", ExpiresAt);
     }
 }

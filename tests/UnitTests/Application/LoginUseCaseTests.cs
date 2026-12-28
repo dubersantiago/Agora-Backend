@@ -28,6 +28,7 @@ public class LoginUseCaseTests
         Assert.Equal($"token-{Ana.Id}", result.Value.AccessToken);
         Assert.Equal(FakeTokenGenerator.ExpiresAt, result.Value.ExpiresAt);
         Assert.Equal(Ana, _tokens.LastUser);
+        Assert.Equal($"sello-{Ana.Id}", _tokens.LastSecurityStamp);
         Assert.Equal("ana@agora.test", _accounts.LastFindEmail);
     }
 

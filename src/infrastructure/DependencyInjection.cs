@@ -45,6 +45,7 @@ public static class DependencyInjection
 
         services.AddScoped<IUserAccounts, UserAccounts>();
         services.AddScoped<AdminSeeder>();
+        services.AddScoped<SessionValidator>();
 
         // Se lee aquí para que la app falle al iniciar si faltan las variables JWT_* (igual que las MYSQL_*).
         services.AddSingleton(JwtSettings.FromConfiguration(configuration));

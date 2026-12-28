@@ -49,6 +49,12 @@ internal sealed class FakeUserAccounts : IUserAccounts
 
     public Guid? LastRolesUserId { get; private set; }
 
+    public Task<string> GetSecurityStampAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        Calls++;
+        return Task.FromResult($"sello-{userId}");
+    }
+
     public Task<IReadOnlyList<string>> GetRolesAsync(Guid userId, CancellationToken cancellationToken)
     {
         Calls++;

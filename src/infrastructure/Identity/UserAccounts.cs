@@ -92,12 +92,22 @@ public sealed class UserAccounts(
             return null;
         }
 
-        if (!await userManager.CheckPasswordAsync(user, password))
+        // La clave se comprueba antes de mirar IsActive: un inactivo tarda lo mismo que una clave equivocada.
+        if (!await userManager.CheckPasswordAsync(user, password) || !user.IsActive)
         {
             return null;
         }
 
         return new UserResponse(user.Id, user.Email!, user.FullName);
+    }
+
+    public async Task<string> GetSecurityStampAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var user = await userManager.FindByIdAsync(userId.ToString())
+            ?? throw new InvalidOperationException($"No existe el usuario {userId}.");
+        return await userManager.GetSecurityStampAsync(user);
     }
 
     public async Task<IReadOnlyList<string>> GetRolesAsync(Guid userId, CancellationToken cancellationToken)

@@ -28,6 +28,7 @@ public sealed class LoginUseCase(
         }
 
         var roles = await accounts.GetRolesAsync(user.Id, cancellationToken);
-        return tokenGenerator.Generate(user, roles);
+        var securityStamp = await accounts.GetSecurityStampAsync(user.Id, cancellationToken);
+        return tokenGenerator.Generate(user, roles, securityStamp);
     }
 }

@@ -23,10 +23,13 @@ public interface IUserAccounts
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Devuelve el usuario si el email existe y la contraseña es correcta; si no, <c>null</c> (sin distinguir
-    /// cuál de las dos falló).
+    /// Devuelve el usuario si el email existe, la contraseña es correcta y está activo; si no, <c>null</c> (sin
+    /// distinguir qué falló).
     /// </summary>
     Task<UserResponse?> FindByCredentialsAsync(string email, string password, CancellationToken cancellationToken);
+
+    /// <summary>Sello de seguridad de un usuario existente; va en el token para poder invalidarlo.</summary>
+    Task<string> GetSecurityStampAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>Nombres de los roles del usuario; vacío si no tiene ninguno.</summary>
     Task<IReadOnlyList<string>> GetRolesAsync(Guid userId, CancellationToken cancellationToken);

@@ -14,4 +14,7 @@ public sealed class ApplicationUser : IdentityUser<Guid>
 
     /// <summary>Nombre completo opcional del registro (D-02).</summary>
     public string? FullName { get; set; }
+
+    /// <summary>Un usuario inactivo no puede entrar ni usar los tokens que ya tenía (BE-03).</summary>
+    public bool IsActive { get; set; } = true;
 }

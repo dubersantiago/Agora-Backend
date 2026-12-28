@@ -54,6 +54,18 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
             // El token lo emite este mismo servidor: sin margen, vence exactamente en expiresAt.
             ClockSkew = TimeSpan.Zero,
         };
+        // Usuario desactivado o sello renovado: el token deja de servir aunque no haya vencido (BE-03 D-01).
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var sessions = context.HttpContext.RequestServices.GetRequiredService<SessionValidator>();
+                if (!await sessions.IsValidAsync(context.Principal!, context.HttpContext.RequestAborted))
+                {
+                    context.Fail("La sesión ya no es válida.");
+                }
+            },
+        };
     });
 builder.Services.AddAuthorization();
 

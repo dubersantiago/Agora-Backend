@@ -37,6 +37,13 @@ public interface IUserAccounts
     Task<Result> SetRoleAsync(Guid userId, string role, Actor actor, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Cambia la contraseña, corta las sesiones del usuario y lo registra en la bitácora a nombre de
+    /// <paramref name="actor"/> (sin la contraseña), todo o nada. Devuelve <see cref="ErrorType.NotFound"/> si el
+    /// usuario no existe y <see cref="ErrorType.Validation"/> si la contraseña no cumple la política.
+    /// </summary>
+    Task<Result> SetPasswordAsync(Guid userId, string password, Actor actor, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Devuelve el usuario si el email existe, la contraseña es correcta y está activo; si no, <c>null</c> (sin
     /// distinguir qué falló).
     /// </summary>

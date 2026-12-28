@@ -176,6 +176,50 @@ public sealed class UserAccounts(
         }
     }
 
+    public async Task<Result> SetPasswordAsync(
+        Guid userId,
+        string password,
+        Actor actor,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return Error.NotFound($"No existe el usuario {userId}.");
+        }
+
+        // Quitar, poner y bitácora en una sola transacción: una clave rechazada deja la anterior.
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var removed = await userManager.RemovePasswordAsync(user);
+        if (!removed.Succeeded)
+        {
+            throw new InvalidOperationException(
+                $"No se pudo cambiar la clave: {string.Join(" ", removed.Errors.Select(error => error.Description))}");
+        }
+
+        // Comprueba la política y renueva el sello: los tokens anteriores dejan de servir (BE-03 D-01).
+        var added = await userManager.AddPasswordAsync(user, password);
+        if (!added.Succeeded)
+        {
+            return ToError(added.Errors);
+        }
+
+        audit.Add(AuditEntry.Create(
+            actor.Id,
+            actor.Email,
+            AuditActions.PasswordChanged,
+            "Usuario",
+            user.Id.ToString()));
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return Result.Success();
+    }
+
     public async Task<UserResponse?> FindByCredentialsAsync(
         string email,
         string password,

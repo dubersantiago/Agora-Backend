@@ -12,5 +12,6 @@ public static class AuditActions
     public const string UserActivated = "USUARIO_ACTIVADO";
     public const string UserDeactivated = "USUARIO_DESACTIVADO";
     public const string RoleChanged = "ROL_CAMBIADO";
+    public const string PasswordChanged = "CLAVE_CAMBIADA";
     public const string ProductDeleted = "PRODUCTO_ELIMINADO";
 }

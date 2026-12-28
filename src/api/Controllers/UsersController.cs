@@ -13,7 +13,8 @@ namespace api.Controllers;
 [Authorize(Roles = AppRoles.Admin)]
 public sealed class UsersController(
     ChangeUserStatusUseCase changeStatus,
-    ChangeUserRoleUseCase changeRole) : ApiControllerBase
+    ChangeUserRoleUseCase changeRole,
+    ChangeUserPasswordUseCase changePassword) : ApiControllerBase
 {
     /// <summary>Activa o desactiva un usuario. El admin no puede desactivarse a sí mismo.</summary>
     [HttpPut("{id:guid}/status")]
@@ -59,6 +60,29 @@ public sealed class UsersController(
 
         var command = new ChangeUserRoleCommand(id, request.Role);
         var result = await changeRole.ExecuteAsync(command, actor, cancellationToken);
+
+        return result.IsSuccess ? NoContent() : ToProblem(result.Error!);
+    }
+
+    /// <summary>Pone una clave nueva a un usuario; sus sesiones abiertas dejan de servir.</summary>
+    [HttpPut("{id:guid}/password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<IActionResult> UpdatePassword(
+        Guid id,
+        UpdateUserPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (CurrentActor() is not { } actor)
+        {
+            return Unauthorized();
+        }
+
+        var command = new ChangeUserPasswordCommand(id, request.Password);
+        var result = await changePassword.ExecuteAsync(command, actor, cancellationToken);
 
         return result.IsSuccess ? NoContent() : ToProblem(result.Error!);
     }
